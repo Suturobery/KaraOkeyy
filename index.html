@@ -1,0 +1,6238 @@
+<!DOCTYPE html>
+<html lang="en" data-zcode-design>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kara-Okeyyy — Offline Karaoke</title>
+<style>
+    :root {
+        --accent: #ffb020;
+        --accent-press: #e69a12;
+        --accent-glow: rgba(255, 176, 32, 0.30);
+        --bg: #070708;
+        --bezel: #1a1a1e;
+        --bezel-edge: #2c2c33;
+        --screen: #0b0b0d;
+        --surface: rgba(15, 15, 18, 0.94);
+        --surface-2: rgba(255, 255, 255, 0.05);
+        --line: #2b2b31;
+        --text: #f2ede4;
+        --muted: #a39a8e;
+        --ok: #3fb950;
+        --danger: #e5484d;
+        --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+        --font-led: "Cascadia Mono", Consolas, "Courier New", monospace;
+        --r-sm: 6px;
+        --r-md: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font-ui); }
+
+    button { -webkit-tap-highlight-color: transparent; }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    /* Machine chassis */
+    .machine {
+        width: 100%;
+        max-width: 440px;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 860px;
+        background: var(--bezel);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+        transition: max-width 0.35s ease, height 0.35s ease;
+    }
+
+    .machine.landscape {
+        max-width: 860px;
+        height: min(680px, 100vh);
+        height: min(680px, 100dvh);
+    }
+
+    @media (min-width: 441px) {
+        .machine { border-radius: 22px; padding: 7px; }
+        .machine.landscape { border-radius: 22px; }
+    }
+
+    .machine-inner {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        border-radius: 16px;
+        overflow: hidden;
+        background: var(--screen);
+        border: 1px solid var(--bezel-edge);
+        position: relative;
+    }
+
+    /* Stage video */
+    .stage-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+        filter: brightness(0.82) contrast(1.08);
+        z-index: 0;
+    }
+
+    /* Top bar */
+    .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+        background: rgba(10, 10, 12, 0.92);
+        border-bottom: 1px solid var(--line);
+        z-index: 8;
+    }
+
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+
+    .brand img {
+        width: 28px; height: 28px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1.5px solid var(--accent);
+        flex-shrink: 0;
+    }
+
+    .brand-name {
+        font-size: 0.95rem;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+    }
+
+    .ghost-btn {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        border-radius: var(--r-sm);
+        padding: 6px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        font-size: 0.72rem;
+        letter-spacing: 0.05em;
+    }
+    .ghost-btn:hover { color: var(--text); border-color: var(--muted); }
+    .ghost-btn svg { display: block; }
+
+    /* LED readout board */
+    .led-board {
+        background: #0d0a06;
+        border-bottom: 1px solid #000;
+        display: flex;
+        align-items: stretch;
+        z-index: 8;
+        position: relative;
+    }
+
+    .led-board::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0, 0, 0, 0.22) 2px 3px);
+        pointer-events: none;
+    }
+
+    .led-now {
+        flex: 1;
+        min-width: 0;
+        padding: 7px 12px;
+        font-family: var(--font-led);
+        font-size: 0.85rem;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+        text-shadow: 0 0 7px var(--accent-glow);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        align-self: center;
+    }
+
+    .led-now.idle { color: #bd8d38; text-shadow: none; white-space: normal; }
+
+    .led-queue {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 4px 10px;
+        background: #0d0a06;
+        border-bottom: 1px solid #221a0d;
+        flex-shrink: 0;
+        z-index: 8;
+    }
+
+    .led-slot {
+        font-family: var(--font-led);
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--accent);
+        text-shadow: 0 0 6px var(--accent-glow);
+        border: 1px solid #3a2c12;
+        border-radius: 4px;
+        padding: 3px 7px;
+        min-width: 38px;
+        text-align: center;
+    }
+
+    .led-slot.empty { color: #4d3d1c; border-color: #241c0e; text-shadow: none; }
+
+    /* Stage / workspace */
+    .stage {
+        flex: 1;
+        position: relative;
+        min-height: 0;
+        z-index: 1;
+    }
+
+    /* Lyrics */
+    .lyrics-stage {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        padding: 52px 20px 20px;
+        background: linear-gradient(to top, rgba(7, 7, 8, 0.96) 60%, rgba(7, 7, 8, 0.55) 85%, transparent);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+        z-index: 3;
+        pointer-events: none;
+    }
+
+    .lyric-current {
+        font-size: clamp(1.6rem, 7.5vw, 2.3rem);
+        font-weight: 800;
+        line-height: 1.25;
+        letter-spacing: 0.005em;
+        color: #ffffff;
+        text-shadow: 0 2px 6px rgba(0, 0, 0, 1), 0 0 24px rgba(0, 0, 0, 0.9);
+        max-width: 96%;
+    }
+
+    /* Long lines shrink a step instead of truncating */
+    .lyric-current.long { font-size: clamp(1.3rem, 6vw, 1.8rem); }
+    .lyric-current.longer { font-size: clamp(1.15rem, 5vw, 1.6rem); }
+
+    .lyric-current.enter {
+        /* A lyric cue must be readable at its exact audio timestamp.
+           Fading from transparent made every line appear perceptibly late. */
+        animation: none;
+    }
+
+    @keyframes lyricIn {
+        from { opacity: 0; transform: translateY(12px); filter: blur(5px); }
+        to   { opacity: 1; transform: translateY(0);    filter: blur(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lyric-current.enter { animation: none; }
+    }
+
+    .lyric-next {
+        font-size: 1.05rem;
+        line-height: 1.35;
+        color: var(--muted);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        max-width: 94%;
+        transition: opacity 0.25s ease;
+    }
+
+    /* End-of-song performance score */
+    .score-card {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        display: none;
+        place-items: center;
+        padding: 20px;
+        background: rgba(7, 7, 8, 0.82);
+        backdrop-filter: blur(7px);
+    }
+
+    .score-card.show { display: grid; }
+
+    .score-card-inner {
+        width: min(100%, 260px);
+        padding: 20px;
+        border: 1px solid var(--accent);
+        border-radius: var(--r-md);
+        background: rgba(15, 15, 18, 0.98);
+        box-shadow: 0 0 28px var(--accent-glow);
+        text-align: center;
+    }
+
+    .score-label {
+        color: var(--muted);
+        font-family: var(--font-led);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+
+    .score-value {
+        display: block;
+        margin: 8px 0 4px;
+        color: var(--accent);
+        font-family: var(--font-led);
+        font-size: clamp(3rem, 15vw, 4.4rem);
+        line-height: 1;
+        text-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .score-detail {
+        min-height: 2.5em;
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.4;
+    }
+
+    .score-continue {
+        margin-top: 14px;
+        border: 1px solid var(--accent-press);
+        border-radius: var(--r-sm);
+        padding: 8px 14px;
+        background: var(--accent);
+        color: #161006;
+        cursor: pointer;
+        font-weight: 800;
+    }
+
+    /* Manager panel */
+    .manager {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: min(calc(100% - 20px), clamp(248px, 62%, 300px));
+        background: var(--surface);
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--line);
+        border-radius: var(--r-md);
+        display: flex;
+        flex-direction: column;
+        z-index: 6;
+        overflow: hidden;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .machine.landscape .manager:not(.collapsed) { width: min(calc(100% - 20px), 340px); }
+
+    .manager.collapsed { width: 38px; height: 38px; bottom: auto; }
+    .manager.collapsed .manager-body { display: none; }
+
+    .manager-head {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 8px 7px 11px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .manager.collapsed .manager-head {
+        border-bottom: none;
+        height: 38px;
+        padding: 0;
+        justify-content: center;
+    }
+    .manager.collapsed .manager-title { display: none; }
+
+    .manager-title {
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+
+    .icon-btn {
+        background: transparent;
+        border: none;
+        color: var(--muted);
+        cursor: pointer;
+        padding: 5px;
+        display: flex;
+        border-radius: var(--r-sm);
+    }
+    .icon-btn:hover { color: var(--text); background: var(--surface-2); }
+
+    .manager-body {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 8px;
+        gap: 7px;
+    }
+
+    /* Tabs */
+    .tabs {
+        display: flex;
+        flex-shrink: 0;
+        gap: 4px;
+        background: rgba(0, 0, 0, 0.35);
+        border-radius: 8px;
+        padding: 3px;
+    }
+
+    .tab-btn {
+        flex: 1;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        padding: 7px 4px;
+        border-radius: 6px;
+        cursor: pointer;
+    }
+
+    .tab-btn.active { background: var(--text); color: #101012; }
+
+    .tab-panel {
+        display: none;
+        flex: 1;
+        min-height: 0;
+        gap: 7px;
+        overflow-y: auto;
+        grid-template-rows: minmax(0, 1fr);
+    }
+    .tab-panel.active { display: grid; }
+    #catalogPanelTab { grid-template-rows: auto minmax(56px, 1fr) auto auto; }
+
+    /* Search */
+    .search-wrap { position: relative; }
+
+    .search-wrap svg {
+        position: absolute;
+        left: 9px; top: 50%;
+        transform: translateY(-50%);
+        color: var(--muted);
+        pointer-events: none;
+    }
+
+    input[type="text"], input[type="number"] {
+        width: 100%;
+        padding: 7px 9px 7px 30px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: rgba(0, 0, 0, 0.4);
+        color: var(--text);
+        font-size: 0.88rem;
+        outline: none;
+    }
+
+    input[type="number"] { padding-left: 9px; text-align: center; font-family: var(--font-led); font-weight: 700; }
+    input:focus { border-color: var(--muted); }
+
+    /* Song list scrolls within the panel, keeping the keypad accessible. */
+    .song-list {
+        list-style: none;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .song-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    .song-list::-webkit-scrollbar-track { background: transparent; }
+    .song-list::-webkit-scrollbar-thumb { background: #3a3a41; border-radius: 3px; }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+    .song-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: none;
+        border-radius: var(--r-sm);
+        padding: 8px 9px 8px 9px;
+        cursor: pointer;
+        color: var(--text);
+    }
+
+    .song-meta { padding-right: 2px; }
+
+    .song-row:hover { background: var(--surface-2); }
+    .song-row:disabled { cursor: default; opacity: 0.45; }
+    .song-row:disabled:hover { background: transparent; }
+
+    .song-num {
+        font-family: var(--font-led);
+        font-size: 0.8rem;
+        font-weight: 700;
+        color: var(--muted);
+        min-width: 28px;
+        flex-shrink: 0;
+    }
+
+    .song-meta { min-width: 0; flex: 1; }
+
+    .song-title {
+        display: block;
+        font-size: 0.88rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .song-artist {
+        display: block;
+        font-size: 0.74rem;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .song-add {
+        flex-shrink: 0;
+        font-size: 0.64rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 10px;
+        background: transparent;
+    }
+
+    .song-row:hover:not(:disabled) .song-add {
+        color: var(--accent);
+        border-color: var(--accent);
+    }
+
+    .no-audio-tag {
+        font-family: var(--font-led);
+        font-size: 0.6rem;
+        letter-spacing: 0.06em;
+        color: var(--danger);
+        border: 1px solid rgba(229, 72, 77, 0.4);
+        border-radius: 3px;
+        padding: 1px 4px;
+        flex-shrink: 0;
+    }
+
+    .list-empty {
+        font-family: var(--font-led);
+        font-size: 0.78rem;
+        color: var(--muted);
+        text-align: center;
+        padding: 14px 0;
+    }
+
+    /* Queue rows */
+    .queue-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 7px;
+        border-radius: var(--r-sm);
+        background: var(--surface-2);
+    }
+
+    .queue-row .song-num { color: var(--accent); }
+    .queue-row .song-meta { flex: 1; }
+
+    /* Keypad */
+    .keypad {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+    }
+
+    .key {
+        background: #242429;
+        border: 1px solid #33333a;
+        border-bottom-color: #17171b;
+        color: var(--text);
+        font-family: var(--font-led);
+        font-size: 1rem;
+        font-weight: 700;
+        padding: 10px 0;
+        border-radius: var(--r-sm);
+        cursor: pointer;
+        box-shadow: 0 2px 0 #101013;
+    }
+
+    .key:active { transform: translateY(2px); box-shadow: none; }
+    .key.wide-action { font-family: var(--font-ui); font-size: 0.74rem; letter-spacing: 0.08em; font-weight: 800; }
+    .key.key-enter { color: var(--ok); }
+    .key.key-clear { color: var(--danger); }
+
+    /* Toast */
+    .toast {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 0.82rem;
+        z-index: 9;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+        white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Control deck */
+    .deck {
+        background: rgba(12, 12, 14, 0.96);
+        border-top: 1px solid var(--line);
+        padding: 9px 14px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 8;
+    }
+
+    .seek-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+    }
+
+    .time-read {
+        font-family: var(--font-led);
+        font-size: 0.74rem;
+        color: var(--muted);
+        min-width: 40px;
+        text-align: center;
+    }
+
+    input[type="range"] {
+        flex: 1;
+        min-width: 0;
+        -webkit-appearance: none;
+        appearance: none;
+        height: 4px;
+        border-radius: 2px;
+        background: #2a2a30;
+        outline: none;
+        cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 13px; height: 13px;
+        border-radius: 50%;
+        background: var(--text);
+        border: none;
+    }
+
+    .controls-row { display: flex; justify-content: center; align-items: center; gap: 18px; }
+
+    .ctrl-btn {
+        width: 42px; height: 42px;
+        border-radius: 50%;
+        background: #242429;
+        border: 1px solid #33333a;
+        color: var(--text);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .ctrl-btn:hover { border-color: var(--muted); }
+    .ctrl-btn:active { transform: scale(0.94); }
+
+    .ctrl-btn.main {
+        width: 54px; height: 54px;
+        background: var(--accent);
+        border-color: var(--accent-press);
+        color: #161006;
+    }
+    .ctrl-btn.main:hover { background: var(--accent-press); }
+
+    .hidden { display: none !important; }
+
+    /* Responsive — phones: panel becomes a near-full-width drawer */
+    @media (max-width: 480px) {
+        .machine .manager:not(.collapsed) { width: calc(100% - 20px); }
+        .lyric-current { font-size: clamp(1.6rem, 8.5vw, 2.3rem); }
+    }
+
+    @media (min-width: 560px) {
+        .machine.landscape .manager:not(.collapsed) { width: min(calc(100% - 20px), 440px); }
+        .machine.landscape #catalogPanelTab {
+            grid-template-columns: minmax(0, 1fr) minmax(152px, 42%);
+            grid-template-rows: auto minmax(11rem, 1fr);
+            grid-template-areas: "search number" "songs keypad";
+        }
+        .machine.landscape .search-wrap { grid-area: search; }
+        .machine.landscape #songNumberInput { grid-area: number; }
+        .machine.landscape #catalogList { grid-area: songs; }
+        .machine.landscape .keypad { grid-area: keypad; align-self: start; }
+    }
+
+    /* Short screens (landscape phones): tighten vertical chrome */
+    @media (max-height: 540px) {
+        .manager-body { overflow-y: auto; scrollbar-width: thin; }
+        .tab-panel { flex: 1 0 auto; overflow: visible; }
+        #catalogPanelTab { grid-template-rows: auto minmax(56px, 100px) auto auto; }
+        #queueList { max-height: 130px; }
+        .key { padding: 6px 0; }
+        .lyrics-stage { padding-top: 34px; padding-bottom: 12px; }
+        .deck { padding: 6px 14px 8px; gap: 5px; }
+        .ctrl-btn { width: 36px; height: 36px; }
+        .ctrl-btn.main { width: 46px; height: 46px; }
+    }
+
+    @media (min-width: 560px) and (max-height: 540px) {
+        .machine.landscape .manager:not(.collapsed) { width: min(calc(100% - 20px), 480px); }
+        .machine.landscape #catalogPanelTab { grid-template-rows: auto 9rem; }
+        .machine.landscape .deck { flex-direction: row; align-items: center; gap: 16px; }
+        .machine.landscape .seek-row { flex: 1; min-width: 0; }
+    }
+</style>
+</head>
+<body>
+
+<div class="machine" id="machine">
+  <div class="machine-inner">
+    <video class="stage-video" autoplay muted loop playsinline>
+        <source src="sky-stage.webm" type="video/webm">
+    </video>
+
+    <header class="topbar">
+        <div class="brand">
+            <img src="1793094671818.jpg" alt="Kara-Okeyyy logo">
+            <span class="brand-name">Kara-Okeyyy</span>
+        </div>
+        <button type="button" class="ghost-btn" id="orientBtn" onclick="toggleOrientation()" title="Toggle orientation" aria-pressed="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M2 12a10 10 0 0 1 3-7"/><path d="M2 12h-1"/><path d="M22 12a10 10 0 0 1-3 7"/><path d="M23 12h-1"/></svg>
+            Rotate
+        </button>
+    </header>
+
+    <div class="led-board">
+        <div class="led-now idle" id="ledNow">SELECT A SONG</div>
+    </div>
+    <div class="led-queue" id="ledQueue" role="group" aria-label="Upcoming songs">
+        <span class="led-slot empty">--</span>
+        <span class="led-slot empty">--</span>
+        <span class="led-slot empty">--</span>
+    </div>
+
+    <main class="stage" id="stage">
+        <div class="toast" id="toast" role="status"></div>
+
+        <video id="audioPlayer" playsinline hidden style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:black;pointer-events:none"></video>
+        <div class="lyrics-stage">
+            <div class="lyric-current" id="lyricCurrent"></div>
+            <div class="lyric-next" id="lyricNext"></div>
+        </div>
+
+        <section class="score-card" id="scoreCard" aria-live="polite" aria-modal="true" aria-label="Performance score">
+            <div class="score-card-inner">
+                <div class="score-label">Song complete</div>
+                <strong class="score-value" id="scoreValue">--</strong>
+                <p class="score-detail" id="scoreDetail"></p>
+                <button type="button" class="score-continue" onclick="closeScore()">Continue</button>
+            </div>
+        </section>
+
+        <aside class="manager" id="manager">
+            <div class="manager-head">
+                <span class="manager-title">Manager</span>
+                <button type="button" class="icon-btn" id="collapseBtn" onclick="toggleManager()" title="Collapse panel" aria-expanded="true" aria-controls="managerBody">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" id="collapseIcon"><path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/></svg>
+                </button>
+            </div>
+
+            <div class="manager-body" id="managerBody">
+                <div class="tabs">
+                    <button class="tab-btn active" id="tabCatalogBtn" onclick="switchTab('catalog')">Catalog</button>
+                    <button class="tab-btn" id="tabQueueBtn" onclick="switchTab('queue')">Queue · <span id="queueCount">0</span></button>
+                </div>
+
+                <div class="tab-panel active" id="catalogPanelTab">
+                    <div class="search-wrap">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                        <input type="text" id="searchInput" aria-label="Search title, artist, or song number" placeholder="Search title, artist, or #" oninput="renderCatalog()">
+                    </div>
+
+                    <ul class="song-list" id="catalogList"></ul>
+
+                    <input type="number" id="songNumberInput" aria-label="Song number" placeholder="SONG #" onkeydown="if(event.key==='Enter')enterSongNumber()">
+
+                    <div class="keypad">
+                        <button class="key" onclick="appendNumber(1)">1</button>
+                        <button class="key" onclick="appendNumber(2)">2</button>
+                        <button class="key" onclick="appendNumber(3)">3</button>
+                        <button class="key" onclick="appendNumber(4)">4</button>
+                        <button class="key" onclick="appendNumber(5)">5</button>
+                        <button class="key" onclick="appendNumber(6)">6</button>
+                        <button class="key" onclick="appendNumber(7)">7</button>
+                        <button class="key" onclick="appendNumber(8)">8</button>
+                        <button class="key" onclick="appendNumber(9)">9</button>
+                        <button class="key key-clear wide-action" onclick="clearInput()">CLEAR</button>
+                        <button class="key" onclick="appendNumber(0)">0</button>
+                        <button class="key key-enter wide-action" onclick="enterSongNumber()">ENTER</button>
+                    </div>
+                </div>
+
+                <div class="tab-panel" id="queuePanelTab">
+                    <ul class="song-list" id="queueList"></ul>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <footer class="deck">
+        <div class="seek-row">
+            <span class="time-read" id="timeNow">0:00</span>
+            <input type="range" id="seekBar" aria-label="Playback position" min="0" max="1000" value="0" step="1" oninput="seekTo(this.value)">
+            <span class="time-read" id="timeTotal">0:00</span>
+        </div>
+        <div class="controls-row">
+            <button class="ctrl-btn" onclick="previousSong()" title="Previous song / restart">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v14"/><polygon points="19 6 9 12 19 18" fill="currentColor" stroke="none"/></svg>
+            </button>
+            <button class="ctrl-btn main" id="playPauseBtn" onclick="togglePlayPause()" title="Play / pause (Space)">
+                <svg class="hidden" id="iconPause" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                <svg id="iconPlay" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 21 12 7 20"/></svg>
+            </button>
+            <button class="ctrl-btn" onclick="skipSong()" title="Skip to next">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5v14"/><polygon points="15 12 5 18 5 6" fill="currentColor" stroke="none"/></svg>
+            </button>
+        </div>
+    </footer>
+  </div>
+</div>
+
+<script type="application/json" id="songData">
+[
+ {
+  "id": 1,
+  "title": "Always Remember Us This Way",
+  "artist": "Lady Gaga",
+  "audioSrc": "music/Always Remember us this Way Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 20,
+    "text": "That Arizona sky"
+   },
+   {
+    "time": 24.34,
+    "text": "Burning in your eyes"
+   },
+   {
+    "time": 28.26,
+    "text": "You look at me and babe, I wanna catch on fire"
+   },
+   {
+    "time": 34.73,
+    "text": "It's buried in my soul"
+   },
+   {
+    "time": 38.42,
+    "text": "Like California gold"
+   },
+   {
+    "time": 42.55,
+    "text": "You found the light in me that I couldn't find"
+   },
+   {
+    "time": 49.45,
+    "text": "So when I'm all choked up, but I can't find the words"
+   },
+   {
+    "time": 57.07,
+    "text": "Every time we say goodbye, baby, it hurts"
+   },
+   {
+    "time": 64.43,
+    "text": "When the sun goes down"
+   },
+   {
+    "time": 67.84,
+    "text": "And the band won't play"
+   },
+   {
+    "time": 71.69,
+    "text": "I'll always remember us this way"
+   },
+   {
+    "time": 78.2,
+    "text": "Lovers in the night"
+   },
+   {
+    "time": 82.03,
+    "text": "Poets trying to write"
+   },
+   {
+    "time": 85.87,
+    "text": "We don't know how to rhyme, but damn we try"
+   },
+   {
+    "time": 92.32,
+    "text": "But all I really know"
+   },
+   {
+    "time": 96.11,
+    "text": "You're where I wanna go"
+   },
+   {
+    "time": 100.48,
+    "text": "The part of me that's you will never die"
+   },
+   {
+    "time": 107.65,
+    "text": "So when I'm all choked up, but I can't find the words"
+   },
+   {
+    "time": 115.37,
+    "text": "Every time we say goodbye, baby, it hurts"
+   },
+   {
+    "time": 122.64,
+    "text": "When the sun goes down"
+   },
+   {
+    "time": 126.3,
+    "text": "And the band won't play"
+   },
+   {
+    "time": 129.93,
+    "text": "I'll always remember us this way"
+   },
+   {
+    "time": 135,
+    "text": "Oh, yeah"
+   },
+   {
+    "time": 137.33,
+    "text": "I don't wanna be just a memory, baby, yeah"
+   },
+   {
+    "time": 141.69,
+    "text": "Hoo-hoo, hoo-hoo, hoo, hoo"
+   },
+   {
+    "time": 145.15,
+    "text": "Hoo-hoo, hoo-hoo, hoo, hoo"
+   },
+   {
+    "time": 148.84,
+    "text": "Hoo-hoo, hoo-hoo, hoo, hoo, hoo"
+   },
+   {
+    "time": 154.95,
+    "text": "So when I'm all choked up, but I can't find the words"
+   },
+   {
+    "time": 162.59,
+    "text": "Every time we say goodbye, baby, it hurts"
+   },
+   {
+    "time": 170.11,
+    "text": "When the sun goes down"
+   },
+   {
+    "time": 173.79,
+    "text": "And the band won't play"
+   },
+   {
+    "time": 177.19,
+    "text": "I'll always remember us this way, way, yeah"
+   },
+   {
+    "time": 184.75,
+    "text": "When you look at me"
+   },
+   {
+    "time": 188.71,
+    "text": "And the whole world fades"
+   },
+   {
+    "time": 192.95,
+    "text": "I'll always remember us this way"
+   },
+   {
+    "time": 207.7,
+    "text": "Ooh-ooh, hmm"
+   },
+   {
+    "time": 210.66,
+    "text": "Oh, no, hm-hm"
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "title": "Araw Gabi",
+  "artist": "Regine Velasquez",
+  "audioSrc": "music/Araw Gabi Regine Velasquez.mp3",
+  "lyrics": [
+   {
+    "time": 10.0,
+    "text": "Di biro ang sumulat ng awitin para sayo"
+   },
+   {
+    "time": 17.07,
+    "text": "Para akong isang sirang ulong hilo't lito"
+   },
+   {
+    "time": 24.66,
+    "text": "Sa akin pang minanang piyano"
+   },
+   {
+    "time": 28,
+    "text": "Tikladoy pilit nilaro"
+   },
+   {
+    "time": 32.41,
+    "text": "Baka sakaling merong tono"
+   },
+   {
+    "time": 35.53,
+    "text": "Bigla na lang umusbong"
+   },
+   {
+    "time": 42.24,
+    "text": "Tungkol saan naman kayang awiting para sayo"
+   },
+   {
+    "time": 49.91,
+    "text": "Di biro ang gawing sukat ang titik sa tono"
+   },
+   {
+    "time": 57.8,
+    "text": "Sampu man aking diksyonaryo"
+   },
+   {
+    "time": 60.87,
+    "text": "Kung man tugma'y di wasto"
+   },
+   {
+    "time": 65.5,
+    "text": "Bastat isipin di magbabago damdamin ko sayo"
+   },
+   {
+    "time": 79.15,
+    "text": "Araw-gabi"
+   },
+   {
+    "time": 82.52,
+    "text": "Nasa isip ka"
+   },
+   {
+    "time": 85.88,
+    "text": "Napapanagip ka"
+   },
+   {
+    "time": 89.54,
+    "text": "Kahit san man magpunta"
+   },
+   {
+    "time": 93.48,
+    "text": "Araw-gabi"
+   },
+   {
+    "time": 97.16,
+    "text": "Nalalasing sa tuwa"
+   },
+   {
+    "time": 100.99,
+    "text": "Kapag kapiling ka"
+   },
+   {
+    "time": 104.22,
+    "text": "Araw-gabi tayong dalawa"
+   },
+   {
+    "time": 115,
+    "text": "Biruin mong nasabi ko"
+   },
+   {
+    "time": 118.07,
+    "text": "Ang nais kong ipahatid"
+   },
+   {
+    "time": 122.07,
+    "text": "Dapat mo lamang mabatid"
+   },
+   {
+    "time": 125.03,
+    "text": "Laman nitong dibdib"
+   },
+   {
+    "time": 129.33,
+    "text": "Tila sampung daang awitin ang natapos kong likhain"
+   },
+   {
+    "time": 136.5,
+    "text": "Ito ang tunay na damdamin tanggapin at dinggin"
+   },
+   {
+    "time": 147.25,
+    "text": "Araw-gabi"
+   },
+   {
+    "time": 150.81,
+    "text": "Nasa isip ka"
+   },
+   {
+    "time": 154.16,
+    "text": "Napapanagip ka"
+   },
+   {
+    "time": 158.01,
+    "text": "Kahit san man magpunta"
+   },
+   {
+    "time": 161.58,
+    "text": "Araw-gabi"
+   },
+   {
+    "time": 165.29,
+    "text": "Nalalasing sa tuwa"
+   },
+   {
+    "time": 169.06,
+    "text": "Kapag kapiling ka"
+   },
+   {
+    "time": 172.32,
+    "text": "Araw-gabi tayong dalawa"
+   },
+   {
+    "time": 179.48,
+    "text": "Araw-gabi tayong dalawa"
+   },
+   {
+    "time": 222.45,
+    "text": "Araw-gabi"
+   },
+   {
+    "time": 225.78,
+    "text": "Nasa isip ka"
+   },
+   {
+    "time": 229.19,
+    "text": "Napapanagip ka"
+   },
+   {
+    "time": 232.66,
+    "text": "Kahit san man magpunta"
+   },
+   {
+    "time": 236.78,
+    "text": "Araw-gabi"
+   },
+   {
+    "time": 240.42,
+    "text": "Nalalasing sa tuwa"
+   },
+   {
+    "time": 244.51,
+    "text": "Kapag kapiling ka"
+   },
+   {
+    "time": 247.52,
+    "text": "Araw-gabi tayong dalawa"
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "title": "You Got It All",
+  "artist": "The Jets",
+  "audioSrc": "music/YOU GOT IT ALL by JETS KARAOKE.mp3",
+  "lyrics": [
+   {
+    "time": 22.53,
+    "text": "I,"
+   },
+   {
+    "time": 24.9,
+    "text": "I was a game he would play"
+   },
+   {
+    "time": 31.16,
+    "text": "He brought the clouds to my day"
+   },
+   {
+    "time": 35.82,
+    "text": "Then like a ray of light"
+   },
+   {
+    "time": 38.14,
+    "text": "You came my way one night"
+   },
+   {
+    "time": 43.25,
+    "text": "Just one look and I knew"
+   },
+   {
+    "time": 48.5,
+    "text": "You would make everything clear"
+   },
+   {
+    "time": 54.31,
+    "text": "Make all the clouds disappear"
+   },
+   {
+    "time": 59.24,
+    "text": "Don't you know, don't you know?"
+   },
+   {
+    "time": 70.8,
+    "text": "You got it all over him"
+   },
+   {
+    "time": 73.94,
+    "text": "You got me over him"
+   },
+   {
+    "time": 75.82,
+    "text": "Honey it's true"
+   },
+   {
+    "time": 79.18,
+    "text": "There's just you"
+   },
+   {
+    "time": 81.31,
+    "text": "You must have been Heaven sent"
+   },
+   {
+    "time": 84.33,
+    "text": "Hearing me call"
+   },
+   {
+    "time": 86.43,
+    "text": "You went out on a limb"
+   },
+   {
+    "time": 90.63,
+    "text": "And you're all that he's not"
+   },
+   {
+    "time": 93.61,
+    "text": "Just look what I got"
+   },
+   {
+    "time": 96.15,
+    "text": "Cause you got it all"
+   },
+   {
+    "time": 100.48,
+    "text": "Over him"
+   },
+   {
+    "time": 114.2,
+    "text": "No, don't let him worry you so"
+   },
+   {
+    "time": 121.68,
+    "text": "Once I met you I let go"
+   },
+   {
+    "time": 127.68,
+    "text": "Oh you can surely see"
+   },
+   {
+    "time": 130.25,
+    "text": "You're so much more to me"
+   },
+   {
+    "time": 134.75,
+    "text": "Just one look and I knew"
+   },
+   {
+    "time": 140.3,
+    "text": "You would make everything clear"
+   },
+   {
+    "time": 145.65,
+    "text": "Make all the clouds disappear"
+   },
+   {
+    "time": 150.31,
+    "text": "You're better than all the rest"
+   },
+   {
+    "time": 154.39,
+    "text": "Who do I love the best?"
+   },
+   {
+    "time": 156.85,
+    "text": "Don't you know, don't you know?"
+   },
+   {
+    "time": 161.72,
+    "text": "You got it all over him"
+   },
+   {
+    "time": 164.55,
+    "text": "You got me over him"
+   },
+   {
+    "time": 167.12,
+    "text": "Honey it's true"
+   },
+   {
+    "time": 170.38,
+    "text": "There's just you"
+   },
+   {
+    "time": 173.27,
+    "text": "You must have been Heaven sent"
+   },
+   {
+    "time": 175.94,
+    "text": "Hearing me call"
+   },
+   {
+    "time": 177.36,
+    "text": "You went out on a limb"
+   },
+   {
+    "time": 182.05,
+    "text": "And you're all that he's not"
+   },
+   {
+    "time": 185.61,
+    "text": "Just look what I got"
+   },
+   {
+    "time": 188.05,
+    "text": "Cause you got it all"
+   },
+   {
+    "time": 191.25,
+    "text": "All over him"
+   },
+   {
+    "time": 195.62,
+    "text": "(You got it all over him,"
+   },
+   {
+    "time": 198.28,
+    "text": "You got me over him)"
+   },
+   {
+    "time": 201.15,
+    "text": "Honey it's true"
+   },
+   {
+    "time": 204.08,
+    "text": "There's just you"
+   },
+   {
+    "time": 205.68,
+    "text": "You must have been Heaven sent"
+   },
+   {
+    "time": 209.81,
+    "text": "Hearing me call"
+   },
+   {
+    "time": 211.65,
+    "text": "You went out on a limb"
+   },
+   {
+    "time": 215.83,
+    "text": "And you're all that he's not"
+   },
+   {
+    "time": 219.29,
+    "text": "Just look what I got"
+   },
+   {
+    "time": 222.59,
+    "text": "Cause you got it all"
+   },
+   {
+    "time": 226.66,
+    "text": "All over him"
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "title": "Pusong Bato",
+  "artist": "Alon Band",
+  "audioSrc": "music/PUSONG BATO Alon Band HD Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 17,
+    "text": "Nang ika'y ibigin ko"
+   },
+   {
+    "time": 22.27,
+    "text": "Mundo ko'y biglang nagbago"
+   },
+   {
+    "time": 27.18,
+    "text": "Akala ko ika'y langit"
+   },
+   {
+    "time": 32.49,
+    "text": "'Yun pala'y sakit ng ulo"
+   },
+   {
+    "time": 37.51,
+    "text": "Sabi mo noon sa 'kin"
+   },
+   {
+    "time": 42.86,
+    "text": "Kailanma'y 'di magbabago"
+   },
+   {
+    "time": 48.21,
+    "text": "Naniwala naman sa 'yo"
+   },
+   {
+    "time": 52.97,
+    "text": "Ba't ngayo'y iniwan mo"
+   },
+   {
+    "time": 61.61,
+    "text": "'Di mo alam dahil sa 'yo ako'y 'di makakain"
+   },
+   {
+    "time": 66.53,
+    "text": "'Di rin makatulog buhat nang iyong lokohin"
+   },
+   {
+    "time": 71.61,
+    "text": "Kung ako'y muling iibig sana'y 'di maging katulad mo"
+   },
+   {
+    "time": 77.05,
+    "text": "Tulad mo na may pusong bato"
+   },
+   {
+    "time": 84.8,
+    "text": "Kahit sa'n ka man ngayon"
+   },
+   {
+    "time": 89.85,
+    "text": "Dinggin mo itong awitin"
+   },
+   {
+    "time": 94.85,
+    "text": "Baka sakaling ika'y magising"
+   },
+   {
+    "time": 99.96,
+    "text": "Ang matigas mong damdamin"
+   },
+   {
+    "time": 108.61,
+    "text": "'Di mo alam dahil sa 'yo ako'y 'di makakain"
+   },
+   {
+    "time": 113.67,
+    "text": "'Di rin makatulog buhat nang iyong lokohin"
+   },
+   {
+    "time": 118.82,
+    "text": "Kung ako'y muling iibig sana'y 'di maging katulad mo"
+   },
+   {
+    "time": 124.05,
+    "text": "Tulad mo na may pusong bato"
+   },
+   {
+    "time": 152.91,
+    "text": "'Di mo alam dahil sa 'yo ako'y 'di makakain"
+   },
+   {
+    "time": 158.04,
+    "text": "'Di rin makatulog buhat nang iyong lokohin"
+   },
+   {
+    "time": 163.26,
+    "text": "Kung ako'y muling iibig sana'y 'di maging katulad mo"
+   },
+   {
+    "time": 168.59,
+    "text": "Tulad mo na may pusong bato"
+   },
+   {
+    "time": 173.81,
+    "text": "'Di mo alam dahil sa 'yo ako'y 'di makakain"
+   },
+   {
+    "time": 178.9,
+    "text": "'Di rin makatulog buhat nang iyong lokohin"
+   },
+   {
+    "time": 183.88,
+    "text": "Kung ako'y muling iibig sana'y 'di maging katulad mo"
+   },
+   {
+    "time": 189.25,
+    "text": "Tulad mo na may pusong bato"
+   },
+   {
+    "time": 194.71,
+    "text": "Tulad mo na may pusong bato"
+   },
+   {
+    "time": 199.69,
+    "text": "Tulad mo na may pusong bato"
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "title": "On the Wings of Love",
+  "artist": "Regine Velasquez",
+  "audioSrc": "music/On the Wings of Love Regine Velasquez Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 12.8,
+    "text": "Ooh"
+   },
+   {
+    "time": 20.81,
+    "text": "Just smile for me"
+   },
+   {
+    "time": 22.62,
+    "text": "And let the day begin"
+   },
+   {
+    "time": 26.53,
+    "text": "You are the sunshine"
+   },
+   {
+    "time": 29.29,
+    "text": "That lights my heart within"
+   },
+   {
+    "time": 31.58,
+    "text": "And I'm sure that you're"
+   },
+   {
+    "time": 36.47,
+    "text": "An angel in disguise"
+   },
+   {
+    "time": 40.25,
+    "text": "Come take my hand"
+   },
+   {
+    "time": 42.6,
+    "text": "And together we will ride"
+   },
+   {
+    "time": 48.83,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 51.44,
+    "text": "Up and above the clouds"
+   },
+   {
+    "time": 53.56,
+    "text": "The only way to fly"
+   },
+   {
+    "time": 58.99,
+    "text": "Is on the wings of love"
+   },
+   {
+    "time": 62.48,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 65.1,
+    "text": "Only the two of us"
+   },
+   {
+    "time": 67.29,
+    "text": "Together flying high"
+   },
+   {
+    "time": 72.66,
+    "text": "Flying high upon"
+   },
+   {
+    "time": 74.94,
+    "text": "The wings of love"
+   },
+   {
+    "time": 80.99,
+    "text": "You look at me"
+   },
+   {
+    "time": 82.79,
+    "text": "And I begin to melt"
+   },
+   {
+    "time": 86.44,
+    "text": "Just like the snow"
+   },
+   {
+    "time": 88.8,
+    "text": "When a ray of sun is felt"
+   },
+   {
+    "time": 94.66,
+    "text": "I'm crazy 'bout you baby"
+   },
+   {
+    "time": 97.59,
+    "text": "Can't you see?"
+   },
+   {
+    "time": 100.57,
+    "text": "I'd be so delighted"
+   },
+   {
+    "time": 103.09,
+    "text": "If you would come with me"
+   },
+   {
+    "time": 107.04,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 109.7,
+    "text": "Up and above the clouds"
+   },
+   {
+    "time": 111.81,
+    "text": "The only way to fly"
+   },
+   {
+    "time": 117.29,
+    "text": "Is on the wings of love"
+   },
+   {
+    "time": 120.81,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 123.42,
+    "text": "Only the two of us"
+   },
+   {
+    "time": 125.5,
+    "text": "Together flying high"
+   },
+   {
+    "time": 131.03,
+    "text": "Flying high upon"
+   },
+   {
+    "time": 133.25,
+    "text": "The wings of love"
+   },
+   {
+    "time": 139.2,
+    "text": "Yes, you belong to me"
+   },
+   {
+    "time": 142.52,
+    "text": "And I'm yours exclusively"
+   },
+   {
+    "time": 146.02,
+    "text": "Right now we live and"
+   },
+   {
+    "time": 148.25,
+    "text": "Breathe each other"
+   },
+   {
+    "time": 152.82,
+    "text": "Inseparable, it seems"
+   },
+   {
+    "time": 156.26,
+    "text": "We're flowing like a stream"
+   },
+   {
+    "time": 159.2,
+    "text": "Running free traveling"
+   },
+   {
+    "time": 161.99,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 163.35,
+    "text": "On the wings of love (on the wings of love)"
+   },
+   {
+    "time": 171.48,
+    "text": "Up and above the clouds"
+   },
+   {
+    "time": 173.59,
+    "text": "The only way to fly"
+   },
+   {
+    "time": 178.65,
+    "text": "Is on the wings of love"
+   },
+   {
+    "time": 182.54,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 185.24,
+    "text": "Only the two of us"
+   },
+   {
+    "time": 187.24,
+    "text": "Together flying high"
+   },
+   {
+    "time": 192.64,
+    "text": "Together flying high"
+   },
+   {
+    "time": 196.38,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 198.84,
+    "text": "Up and above the clouds"
+   },
+   {
+    "time": 201.01,
+    "text": "The only way to fly"
+   },
+   {
+    "time": 206.47,
+    "text": "Is on the wings of love"
+   },
+   {
+    "time": 210.02,
+    "text": "On the wings of love"
+   },
+   {
+    "time": 212.62,
+    "text": "Only the two of us"
+   },
+   {
+    "time": 214.64,
+    "text": "Together flying high"
+   },
+   {
+    "time": 220.26,
+    "text": "Flying high upon"
+   },
+   {
+    "time": 222.77,
+    "text": "The wings of love"
+   },
+   {
+    "time": 231.19,
+    "text": "Oh, love"
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "title": "Through the Years",
+  "artist": "Kenny Rogers",
+  "audioSrc": "music/Kenny Rogers Through The Years Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 25.55,
+    "text": "I can't remember when you weren't there"
+   },
+   {
+    "time": 31.28,
+    "text": "When I didn't care for anyone but you"
+   },
+   {
+    "time": 39.92,
+    "text": "I swear we've been through everything there is"
+   },
+   {
+    "time": 44.98,
+    "text": "Can't imagine anything we've missed"
+   },
+   {
+    "time": 48.47,
+    "text": "Can't imagine anything the two of us can't do"
+   },
+   {
+    "time": 53.95,
+    "text": "Through the years"
+   },
+   {
+    "time": 56.65,
+    "text": "You've never let me down"
+   },
+   {
+    "time": 60.33,
+    "text": "You've turned my life around"
+   },
+   {
+    "time": 64.12,
+    "text": "The sweetest days I've found"
+   },
+   {
+    "time": 67.04,
+    "text": "I've found with you"
+   },
+   {
+    "time": 68.82,
+    "text": "Through the years"
+   },
+   {
+    "time": 71.36,
+    "text": "I've never been afraid"
+   },
+   {
+    "time": 75.4,
+    "text": "I've loved the life we've made"
+   },
+   {
+    "time": 79.13,
+    "text": "And I'm so glad I've stayed"
+   },
+   {
+    "time": 83.59,
+    "text": "Right here with you"
+   },
+   {
+    "time": 86.69,
+    "text": "Through the years"
+   },
+   {
+    "time": 95.75,
+    "text": "I can't remember what I used to do"
+   },
+   {
+    "time": 101.72,
+    "text": "Who I trusted whom, I listened to before"
+   },
+   {
+    "time": 110.15,
+    "text": "I swear you've taught me everything I know"
+   },
+   {
+    "time": 115.18,
+    "text": "Can't imagine needing someone so"
+   },
+   {
+    "time": 118.48,
+    "text": "But through the years it seems to me"
+   },
+   {
+    "time": 121.3,
+    "text": "I need you more and more"
+   },
+   {
+    "time": 124.15,
+    "text": "Through the years"
+   },
+   {
+    "time": 126.8,
+    "text": "Through all the good and bad"
+   },
+   {
+    "time": 130.16,
+    "text": "I know how much we had"
+   },
+   {
+    "time": 134.09,
+    "text": "I've always been so glad"
+   },
+   {
+    "time": 136.94,
+    "text": "To be with you"
+   },
+   {
+    "time": 138.94,
+    "text": "Through the years"
+   },
+   {
+    "time": 141.65,
+    "text": "It's better everyday"
+   },
+   {
+    "time": 144.94,
+    "text": "You've kissed my tears away"
+   },
+   {
+    "time": 148.99,
+    "text": "As long as it's okay"
+   },
+   {
+    "time": 153.46,
+    "text": "I'll stay with you"
+   },
+   {
+    "time": 156.45,
+    "text": "Through the years"
+   },
+   {
+    "time": 164.75,
+    "text": "Through the years"
+   },
+   {
+    "time": 167.31,
+    "text": "When everything went wrong"
+   },
+   {
+    "time": 171.22,
+    "text": "Together we were strong"
+   },
+   {
+    "time": 175.01,
+    "text": "I know that I belonged"
+   },
+   {
+    "time": 177.53,
+    "text": "Right here with you"
+   },
+   {
+    "time": 179.7,
+    "text": "Through the years"
+   },
+   {
+    "time": 182.38,
+    "text": "I never had a doubt"
+   },
+   {
+    "time": 185.94,
+    "text": "We'd always work things out"
+   },
+   {
+    "time": 189.78,
+    "text": "I've learned what love's about"
+   },
+   {
+    "time": 194.15,
+    "text": "By loving you"
+   },
+   {
+    "time": 197.37,
+    "text": "Through the years"
+   },
+   {
+    "time": 216.45,
+    "text": "Through the years"
+   },
+   {
+    "time": 219.36,
+    "text": "You've never let me down"
+   },
+   {
+    "time": 222.83,
+    "text": "You've turned my life around"
+   },
+   {
+    "time": 226.45,
+    "text": "The sweetest days I've found"
+   },
+   {
+    "time": 229.23,
+    "text": "I've found with you"
+   },
+   {
+    "time": 230.93,
+    "text": "Through the years"
+   },
+   {
+    "time": 233.51,
+    "text": "It's better everyday"
+   },
+   {
+    "time": 236.81,
+    "text": "You've kissed my tears away"
+   },
+   {
+    "time": 240.5,
+    "text": "As long as it's okay"
+   },
+   {
+    "time": 244.6,
+    "text": "I'll stay with you"
+   },
+   {
+    "time": 248.41,
+    "text": "Through the years"
+   }
+  ]
+ },
+ {
+  "id": 7,
+  "title": "Tahanan",
+  "artist": "El Manu",
+  "audioSrc": "music/Tahanan El Manu.mp3",
+  "lyrics": [
+   {
+    "time": 15.82,
+    "text": "Nagsimula'ng lahat sa isang kanta"
+   },
+   {
+    "time": 22.93,
+    "text": "\"Bakit ngayon ka lang?\" Sabay nagtagpo ating mata"
+   },
+   {
+    "time": 30.21,
+    "text": "Ilang beses humindi, buti ay 'di ako nakinig"
+   },
+   {
+    "time": 37.24,
+    "text": "Tadhana na ang bumulong sa 'kin"
+   },
+   {
+    "time": 45.58,
+    "text": "'Di ba't sinabi sa 'yo"
+   },
+   {
+    "time": 52.5,
+    "text": "Ipaglalaban ko?"
+   },
+   {
+    "time": 56.88,
+    "text": "Tahanan mo ako, 'di magbabago 'yon"
+   },
+   {
+    "time": 63.88,
+    "text": "At 'pag ika'y nawawala, tingin ka lang sa 'king mata"
+   },
+   {
+    "time": 70.65,
+    "text": "Pagmamahal sa 'yo, 'di mauubos 'yon"
+   },
+   {
+    "time": 77.84,
+    "text": "Lalabanan ko lahat para sa 'yo"
+   },
+   {
+    "time": 84.49,
+    "text": "Basta't nandito lang ako sa tabi mo"
+   },
+   {
+    "time": 93.64,
+    "text": "Aaminin sa 'yo"
+   },
+   {
+    "time": 98.11,
+    "text": "Ang daming beses na muntikang sumuko (ah)"
+   },
+   {
+    "time": 107.19,
+    "text": "Ngunit nakayanan ko (nakayanan ko)"
+   },
+   {
+    "time": 111.95,
+    "text": "'Pagkat walang-hanggan ang pag-ibig Niya"
+   },
+   {
+    "time": 145.82,
+    "text": "Tahanan mo ako, 'di magbabago 'yon"
+   },
+   {
+    "time": 153.12,
+    "text": "At 'pag ika'y nawawala, tingin ka lang sa 'king mata"
+   },
+   {
+    "time": 159.84,
+    "text": "Pagmamahal sa 'yo, 'di mauubos 'yon"
+   },
+   {
+    "time": 166.78,
+    "text": "Sabay nating nadadaanan ang lahat"
+   },
+   {
+    "time": 173.94,
+    "text": "Hangga't sa dulo ng ating pagmamahal"
+   },
+   {
+    "time": 180.68,
+    "text": "Hangga't sa kunin tayo ng Maykapal"
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "title": "Starting Over Again",
+  "artist": "Natalie Cole",
+  "audioSrc": "music/Starting Over Again Natalie Cole.mp3",
+  "lyrics": [
+   {
+    "time": 4.98,
+    "text": "And when I hold you in my arms I promise you"
+   },
+   {
+    "time": 12.14,
+    "text": "You're gonna feel a love that's beautiful and new"
+   },
+   {
+    "time": 19.76,
+    "text": "This time I'll love you even better than I ever did before"
+   },
+   {
+    "time": 28.55,
+    "text": "And you'll be in my heart forevermore"
+   },
+   {
+    "time": 37.85,
+    "text": "We were just too young to know"
+   },
+   {
+    "time": 41.81,
+    "text": "We fell in love and let it go"
+   },
+   {
+    "time": 46.06,
+    "text": "So easy to say the words goodbye"
+   },
+   {
+    "time": 50.52,
+    "text": "So hard to let the feeling die"
+   },
+   {
+    "time": 54.67,
+    "text": "I know how much I need you now"
+   },
+   {
+    "time": 59.23,
+    "text": "The time is turning back somehow"
+   },
+   {
+    "time": 63.68,
+    "text": "As soon as our hearts and souls unite"
+   },
+   {
+    "time": 67.61,
+    "text": "I know for sure we'll get the feeling right"
+   },
+   {
+    "time": 74.45,
+    "text": "And now we're starting over again"
+   },
+   {
+    "time": 81.12,
+    "text": "It's not the easiest thing to do"
+   },
+   {
+    "time": 84.51,
+    "text": "I'm feeling inside again"
+   },
+   {
+    "time": 88.46,
+    "text": "'Cause every time I look at you"
+   },
+   {
+    "time": 92.57,
+    "text": "I know we're starting over again"
+   },
+   {
+    "time": 97.65,
+    "text": "This time we'll love all the pain away"
+   },
+   {
+    "time": 102.22,
+    "text": "Welcome home, my lover and friend"
+   },
+   {
+    "time": 105.27,
+    "text": "We are starting over, over again"
+   },
+   {
+    "time": 112.42,
+    "text": "If we never lived alone"
+   },
+   {
+    "time": 118.2,
+    "text": "Then we might have never known"
+   },
+   {
+    "time": 122.33,
+    "text": "All of the time we spent apart"
+   },
+   {
+    "time": 126.13,
+    "text": "All we did was break each other's hearts"
+   },
+   {
+    "time": 151.08,
+    "text": "And when I hold you in my arms, I promise you"
+   },
+   {
+    "time": 158.24,
+    "text": "You're gonna feel a love that's beautiful and new"
+   },
+   {
+    "time": 165.96,
+    "text": "This time I'll love you even better than I ever did before"
+   },
+   {
+    "time": 174.65,
+    "text": "And you'll be in my heart forevermore"
+   },
+   {
+    "time": 182.95,
+    "text": "And now we're starting over again"
+   },
+   {
+    "time": 189.62,
+    "text": "It's not the easiest thing to do"
+   },
+   {
+    "time": 194.08,
+    "text": "I'm feeling inside again"
+   },
+   {
+    "time": 197.52,
+    "text": "'Cause every time I look at you"
+   },
+   {
+    "time": 201.36,
+    "text": "I know we're starting over again"
+   },
+   {
+    "time": 206.15,
+    "text": "This time we'll love all the pain away"
+   },
+   {
+    "time": 210.04,
+    "text": "Welcome home, my lover and friend"
+   },
+   {
+    "time": 213.65,
+    "text": "We are starting over, over again"
+   },
+   {
+    "time": 217.17,
+    "text": "And now we're starting over again"
+   },
+   {
+    "time": 222.85,
+    "text": "This time we'll chase all the rain away"
+   },
+   {
+    "time": 227.04,
+    "text": "Welcome home, my lover and friend"
+   },
+   {
+    "time": 230.47,
+    "text": "We are starting over, over again"
+   },
+   {
+    "time": 239.18,
+    "text": "We are starting over, over again"
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "title": "Saksi Ang Langit",
+  "artist": "December Avenue",
+  "audioSrc": "music/Saksi Ang Langit December Avenue.mp3",
+  "lyrics": [
+   {
+    "time": 21.59,
+    "text": "Mangangarap lang"
+   },
+   {
+    "time": 26.17,
+    "text": "Habang ika'y pinagmamasdan"
+   },
+   {
+    "time": 31.63,
+    "text": "Nagbibilang ng iyong hakbang"
+   },
+   {
+    "time": 37.34,
+    "text": "Hanggang ika'y aking mahagkan"
+   },
+   {
+    "time": 43.16,
+    "text": "'Di sasayangin ang oras at pag-ibig mo"
+   },
+   {
+    "time": 48.71,
+    "text": "Mas pipiliin kong"
+   },
+   {
+    "time": 52.11,
+    "text": "Ibigay lahat pati itong aking mundo"
+   },
+   {
+    "time": 58.84,
+    "text": "Halika't sumayaw sa ilalim ng bituin"
+   },
+   {
+    "time": 65.51,
+    "text": "Habang ako'y nakatingin sa iyo"
+   },
+   {
+    "time": 70.14,
+    "text": "Wala na 'kong ibang mahihiling"
+   },
+   {
+    "time": 77.03,
+    "text": "Saksi ang langit sa 'tin"
+   },
+   {
+    "time": 83.07,
+    "text": "(Oh-woah)"
+   },
+   {
+    "time": 89.02,
+    "text": "'Wag kang magtaka"
+   },
+   {
+    "time": 93.94,
+    "text": "Kung bakit tayo pinag-isa"
+   },
+   {
+    "time": 99.93,
+    "text": "'Wag ka nang kabahan"
+   },
+   {
+    "time": 105.64,
+    "text": "Ito'y hindi panaginip lang"
+   },
+   {
+    "time": 111.22,
+    "text": "Hindi gumagalaw ang oras sa paligid ko"
+   },
+   {
+    "time": 116.74,
+    "text": "Pati itong mundo'y"
+   },
+   {
+    "time": 119.59,
+    "text": "Tumitigil habang ako'y nasa tabi mo"
+   },
+   {
+    "time": 126.4,
+    "text": "Halika't sumayaw sa ilalim ng bituin"
+   },
+   {
+    "time": 133.28,
+    "text": "Habang ako'y nakatingin sa iyo"
+   },
+   {
+    "time": 138.09,
+    "text": "Wala na 'kong ibang mahihiling"
+   },
+   {
+    "time": 144.66,
+    "text": "Saksi ang langit sa 'tin"
+   },
+   {
+    "time": 150.14,
+    "text": "(Oh-ohh-oh-ho-oh)"
+   },
+   {
+    "time": 155.79,
+    "text": "(Oh-ohh-oh-ho-oh)"
+   },
+   {
+    "time": 161.64,
+    "text": "(Oh-ohh-oh-ho-oh)"
+   },
+   {
+    "time": 167.02,
+    "text": "(Oh-ohh-oh-ho-oh)"
+   },
+   {
+    "time": 170.2,
+    "text": "(Saksi ang langit)"
+   },
+   {
+    "time": 173.05,
+    "text": "Saksi ang langit sa 'tin"
+   },
+   {
+    "time": 175.72,
+    "text": "(Saksi ang langit)"
+   },
+   {
+    "time": 178.62,
+    "text": "Saksi ang langit sa 'tin"
+   },
+   {
+    "time": 181.25,
+    "text": "(Saksi ang langit)"
+   },
+   {
+    "time": 184.19,
+    "text": "Saksi ang langit sa 'tin"
+   },
+   {
+    "time": 186.84,
+    "text": "(Saksi ang langit)"
+   },
+   {
+    "time": 190.29,
+    "text": "Hindi gumagalaw ang oras sa paligid ko"
+   },
+   {
+    "time": 195.64,
+    "text": "Pati itong mundo'y"
+   },
+   {
+    "time": 198.64,
+    "text": "Tumitigil habang ako'y nasa tabi mo"
+   },
+   {
+    "time": 205.6,
+    "text": "Halika't sumayaw sa ilalim ng bituin"
+   },
+   {
+    "time": 212.59,
+    "text": "Habang ako'y nakatingin sa iyo"
+   },
+   {
+    "time": 217.16,
+    "text": "Wala na 'kong ibang mahihiling"
+   },
+   {
+    "time": 223.65,
+    "text": "Saksi ang langit sa 'tin (saksi ang langit)"
+   },
+   {
+    "time": 227.91,
+    "text": "Halika't sumayaw sa ilalim ng bituin (saksi ang langit)"
+   },
+   {
+    "time": 235.13,
+    "text": "Habang ako'y nakatingin sa iyo (saksi ang langit)"
+   },
+   {
+    "time": 239.76,
+    "text": "Wala na 'kong ibang mahihiling"
+   },
+   {
+    "time": 246.55,
+    "text": "Saksi ang langit"
+   }
+  ]
+ },
+ {
+  "id": 10,
+  "title": "Palagi",
+  "artist": "KZ Tandingan",
+  "audioSrc": "music/Palagi Female Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 23.14,
+    "text": "Hindi man araw-araw na nakangiti"
+   },
+   {
+    "time": 28.99,
+    "text": "Ilang beses na rin tayong humihindi"
+   },
+   {
+    "time": 34.22,
+    "text": "'Di na mabilang ang ating mga tampuhan"
+   },
+   {
+    "time": 40.44,
+    "text": "Away-bati natin, 'di na namamalayan"
+   },
+   {
+    "time": 47.38,
+    "text": "Eto tayo"
+   },
+   {
+    "time": 52.25,
+    "text": "Ngunit sa huli, palagi"
+   },
+   {
+    "time": 59.43,
+    "text": "Babalik pa rin sa yakap mo"
+   },
+   {
+    "time": 64.03,
+    "text": "Hanggang sa huli, palagi"
+   },
+   {
+    "time": 71.88,
+    "text": "Pipiliin kong maging sa 'yo"
+   },
+   {
+    "time": 76.25,
+    "text": "Ulit-ulitin man"
+   },
+   {
+    "time": 79.15,
+    "text": "Nais kong malaman mong"
+   },
+   {
+    "time": 83.47,
+    "text": "Iyo ako, oh, palagi"
+   },
+   {
+    "time": 101.65,
+    "text": "Kung balikan man ang hirap, luha't lahat"
+   },
+   {
+    "time": 108.04,
+    "text": "Ikaw ang paborito kong desisyon at"
+   },
+   {
+    "time": 114.13,
+    "text": "'Pag napaligiran ng ingay at ng gulo"
+   },
+   {
+    "time": 119.95,
+    "text": "'Di ko 'pagpapalit ngiti mo sa mundo"
+   },
+   {
+    "time": 127.18,
+    "text": "Oh, eto tayo"
+   },
+   {
+    "time": 132.43,
+    "text": "Sa huli, palagi"
+   },
+   {
+    "time": 139.33,
+    "text": "Babalik pa rin sa yakap mo"
+   },
+   {
+    "time": 143.94,
+    "text": "Hanggang sa huli (sa huli), palagi"
+   },
+   {
+    "time": 151.78,
+    "text": "Pipiliin kong maging sa 'yo"
+   },
+   {
+    "time": 156.33,
+    "text": "Ulit-ulitin man (ulit-ulitin man)"
+   },
+   {
+    "time": 159.17,
+    "text": "Nais kong malaman mong (nais kong malaman)"
+   },
+   {
+    "time": 163.37,
+    "text": "Iyo ako, oh"
+   },
+   {
+    "time": 170.84,
+    "text": "Sa pagdating ng ating pilak at ginto"
+   },
+   {
+    "time": 177.02,
+    "text": "Diyamante ma'y abutin, ikaw pa rin aking bituin"
+   },
+   {
+    "time": 182.55,
+    "text": "Natatangi kong dalangin 'gang sa huling siglo"
+   },
+   {
+    "time": 193.75,
+    "text": "Sa huli, palagi"
+   },
+   {
+    "time": 200.93,
+    "text": "Babalik pa rin sa yakap mo"
+   },
+   {
+    "time": 205.4,
+    "text": "Mahal, sa huli, palagi"
+   },
+   {
+    "time": 213.38,
+    "text": "Pipiliin kong maging sa 'yo"
+   },
+   {
+    "time": 217.89,
+    "text": "Ulit-ulitin man"
+   },
+   {
+    "time": 220.72,
+    "text": "Nais kong malaman mong"
+   },
+   {
+    "time": 224.97,
+    "text": "Iyo ako, oh, palagi"
+   }
+  ]
+ },
+ {
+  "id": 11,
+  "title": "Breathless",
+  "artist": "The Corrs",
+  "audioSrc": "music/BREATHLESS The Corrs HD Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 0.56,
+    "text": "Go on, go on"
+   },
+   {
+    "time": 3.48,
+    "text": "Leave me breathless"
+   },
+   {
+    "time": 6.96,
+    "text": "Come on"
+   },
+   {
+    "time": 15.55,
+    "text": "The daylight's fading slowly"
+   },
+   {
+    "time": 19.34,
+    "text": "But time with you is standing still"
+   },
+   {
+    "time": 23.44,
+    "text": "I'm waiting for you only"
+   },
+   {
+    "time": 27.19,
+    "text": "The slightest touch and I feel weak"
+   },
+   {
+    "time": 31.27,
+    "text": "I cannot lie"
+   },
+   {
+    "time": 33.51,
+    "text": "From you, I cannot hide"
+   },
+   {
+    "time": 37.64,
+    "text": "And I'm losing will to try"
+   },
+   {
+    "time": 41.51,
+    "text": "Can't hide it"
+   },
+   {
+    "time": 43.46,
+    "text": "Can't fight it, fight it"
+   },
+   {
+    "time": 45.8,
+    "text": "So go on, go on"
+   },
+   {
+    "time": 49.05,
+    "text": "Come on, leave me breathless"
+   },
+   {
+    "time": 52.16,
+    "text": "Tempt me, tease me"
+   },
+   {
+    "time": 54.4,
+    "text": "Until I can't deny this"
+   },
+   {
+    "time": 57.49,
+    "text": "Loving feeling"
+   },
+   {
+    "time": 60.1,
+    "text": "Make me long for your kiss"
+   },
+   {
+    "time": 63.08,
+    "text": "Go on, go on, yeah"
+   },
+   {
+    "time": 67.34,
+    "text": "Come on"
+   },
+   {
+    "time": 71.31,
+    "text": "Yeah"
+   },
+   {
+    "time": 76.05,
+    "text": "And if there's no tomorrow"
+   },
+   {
+    "time": 79.99,
+    "text": "And all we have is here and now"
+   },
+   {
+    "time": 84.24,
+    "text": "I'm happy just to have you"
+   },
+   {
+    "time": 87.93,
+    "text": "You're all the love I need somehow"
+   },
+   {
+    "time": 92.14,
+    "text": "It's like a dream"
+   },
+   {
+    "time": 94.25,
+    "text": "Although, I'm not asleep"
+   },
+   {
+    "time": 98.26,
+    "text": "And I never want to wake up"
+   },
+   {
+    "time": 102.27,
+    "text": "Don't lose it"
+   },
+   {
+    "time": 104.08,
+    "text": "Don't leave it"
+   },
+   {
+    "time": 106.3,
+    "text": "So go on, go on"
+   },
+   {
+    "time": 109.56,
+    "text": "Come on, leave me breathless"
+   },
+   {
+    "time": 112.93,
+    "text": "Tempt me, tease me"
+   },
+   {
+    "time": 115.28,
+    "text": "Until I can't deny this"
+   },
+   {
+    "time": 118.17,
+    "text": "Loving feeling"
+   },
+   {
+    "time": 121.13,
+    "text": "Make me long for your kiss"
+   },
+   {
+    "time": 124.06,
+    "text": "Go on, go on, yeah"
+   },
+   {
+    "time": 128.27,
+    "text": "Come on"
+   },
+   {
+    "time": 149.02,
+    "text": "And I can't lie"
+   },
+   {
+    "time": 151.64,
+    "text": "From you, I cannot hide"
+   },
+   {
+    "time": 155.45,
+    "text": "And I've lost my will to try"
+   },
+   {
+    "time": 159.04,
+    "text": "Can't hide it"
+   },
+   {
+    "time": 160.83,
+    "text": "Can't fight it"
+   },
+   {
+    "time": 163,
+    "text": "So go on, go on"
+   },
+   {
+    "time": 166.6,
+    "text": "Come on, leave me breathless"
+   },
+   {
+    "time": 169.38,
+    "text": "Tempt me, tease me"
+   },
+   {
+    "time": 171.95,
+    "text": "Until I can't deny this"
+   },
+   {
+    "time": 175.01,
+    "text": "Loving feeling"
+   },
+   {
+    "time": 177.75,
+    "text": "Make me long for your kiss"
+   },
+   {
+    "time": 180.66,
+    "text": "Go on, go on, come on"
+   },
+   {
+    "time": 184.48,
+    "text": "Leave me breathless"
+   },
+   {
+    "time": 186.48,
+    "text": "Go on, go on, come on"
+   },
+   {
+    "time": 189.95,
+    "text": "Leave me breathless"
+   },
+   {
+    "time": 192.09,
+    "text": "Go on, go on, come on"
+   },
+   {
+    "time": 195.72,
+    "text": "Leave me breathless"
+   },
+   {
+    "time": 197.77,
+    "text": "Go on, go on"
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "title": "Multo",
+  "artist": "Cup of Joe",
+  "audioSrc": "music/Multo Cup of Joe Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 27.37,
+    "text": "Humingang malalim, pumikit na muna"
+   },
+   {
+    "time": 36.54,
+    "text": "At baka sakaling namamalikmata lang"
+   },
+   {
+    "time": 45.77,
+    "text": "Ba't nababahala? 'Di ba't ako'y mag-isa?"
+   },
+   {
+    "time": 55.27,
+    "text": "Kala ko'y payapa, boses mo'y tumatawag pa"
+   },
+   {
+    "time": 64.68,
+    "text": "Binaon naman na ang lahat"
+   },
+   {
+    "time": 69.23,
+    "text": "Tinakpan naman na 'king sugat"
+   },
+   {
+    "time": 73.93,
+    "text": "Ngunit ba't ba andito pa rin?"
+   },
+   {
+    "time": 78.88,
+    "text": "Hirap na 'kong intindihin"
+   },
+   {
+    "time": 82.96,
+    "text": "Tanging panalangin, lubayan na sana"
+   },
+   {
+    "time": 91.82,
+    "text": "Dahil sa bawat tingin, mukha mo'y nakikita"
+   },
+   {
+    "time": 101.57,
+    "text": "Kahit sa'n man mapunta ay anino mo'y kumakapit sa 'king kamay"
+   },
+   {
+    "time": 110.62,
+    "text": "Ako ay dahan-dahang nililibing nang buhay pa"
+   },
+   {
+    "time": 119.96,
+    "text": "Hindi na makalaya"
+   },
+   {
+    "time": 124.4,
+    "text": "Dinadalaw mo 'ko bawat gabi"
+   },
+   {
+    "time": 129.17,
+    "text": "Wala mang nakikita"
+   },
+   {
+    "time": 133.63,
+    "text": "Haplos mo'y ramdam pa rin sa dilim"
+   },
+   {
+    "time": 138.26,
+    "text": "Hindi na na-nanaginip"
+   },
+   {
+    "time": 142.86,
+    "text": "Hindi na ma-makagising"
+   },
+   {
+    "time": 147.61,
+    "text": "Pasindi na ng ilaw"
+   },
+   {
+    "time": 152.09,
+    "text": "Minumulto na 'ko ng damdamin ko"
+   },
+   {
+    "time": 154.94,
+    "text": "Ng damdamin ko"
+   },
+   {
+    "time": 158.42,
+    "text": "'Di mo ba ako lilisanin?"
+   },
+   {
+    "time": 162.47,
+    "text": "Hindi pa ba sapat pagpapahirap sa 'kin? (Damdamin ko)"
+   },
+   {
+    "time": 167.22,
+    "text": "Hindi na ba ma-mamamayapa?"
+   },
+   {
+    "time": 171.83,
+    "text": "Hindi na ba ma-mamamayapa?"
+   },
+   {
+    "time": 175.64,
+    "text": "Hindi na makalaya"
+   },
+   {
+    "time": 180.03,
+    "text": "Dinadalaw mo 'ko bawat gabi"
+   },
+   {
+    "time": 184.49,
+    "text": "Wala mang nakikita"
+   },
+   {
+    "time": 188.99,
+    "text": "Haplos mo'y ramdam pa rin sa dilim"
+   },
+   {
+    "time": 193.79,
+    "text": "Hindi na na-nanaginip"
+   },
+   {
+    "time": 198.36,
+    "text": "Hindi na ma-makagising"
+   },
+   {
+    "time": 202.76,
+    "text": "Pasindi na ng ilaw"
+   },
+   {
+    "time": 207.53,
+    "text": "Minumulto na 'ko ng damdamin ko"
+   },
+   {
+    "time": 210.65,
+    "text": "Ng damdamin ko"
+   },
+   {
+    "time": 213.34,
+    "text": "Makalaya (hindi mo ba ako lilisanin?)"
+   },
+   {
+    "time": 217.52,
+    "text": "Dinadalaw mo 'ko bawat gabi (hindi pa ba sapat pagpapahirap sa 'kin?)"
+   },
+   {
+    "time": 222.37,
+    "text": "Wala mang nakikita (hindi na ba ma-mamamayapa?)"
+   },
+   {
+    "time": 226.28,
+    "text": "Haplos mo'y ramdam pa rin sa dilim (hindi na ba ma-mamamayapa?)"
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "title": "All I Want for Christmas Is You",
+  "artist": "Mariah Carey",
+  "audioSrc": "music/All I Want for Christmas Is You.mp3",
+  "lyrics": [
+   {
+    "time": 6.08,
+    "text": "I don't want a lot for Christmas"
+   },
+   {
+    "time": 12.34,
+    "text": "There is just one thing I need"
+   },
+   {
+    "time": 17.08,
+    "text": "I don't care about the presents underneath the Christmas tree"
+   },
+   {
+    "time": 24.32,
+    "text": "I just want you for my own"
+   },
+   {
+    "time": 28.45,
+    "text": "More than you could ever know"
+   },
+   {
+    "time": 33.06,
+    "text": "Make my wish come true"
+   },
+   {
+    "time": 38.71,
+    "text": "All I want for Christmas is you"
+   },
+   {
+    "time": 55.15,
+    "text": "Yeah"
+   },
+   {
+    "time": 57.25,
+    "text": "I don't want a lot for Christmas"
+   },
+   {
+    "time": 60.23,
+    "text": "There is just one thing I need (and I)"
+   },
+   {
+    "time": 64.18,
+    "text": "Don't care about the presents underneath the Christmas tree"
+   },
+   {
+    "time": 70.04,
+    "text": "I don't need to hang my stocking there upon the fireplace"
+   },
+   {
+    "time": 76.69,
+    "text": "Santa Claus won't make me happy with a toy on Christmas Day"
+   },
+   {
+    "time": 82.62,
+    "text": "I just want you for my own"
+   },
+   {
+    "time": 85.84,
+    "text": "More than you could ever know"
+   },
+   {
+    "time": 89.18,
+    "text": "Make my wish come true"
+   },
+   {
+    "time": 92.15,
+    "text": "All I want for Christmas is you"
+   },
+   {
+    "time": 98.73,
+    "text": "You, baby"
+   },
+   {
+    "time": 101.63,
+    "text": "Oh, I won't ask for much this Christmas"
+   },
+   {
+    "time": 105.18,
+    "text": "I won't even wish for snow (and I)"
+   },
+   {
+    "time": 108.95,
+    "text": "I'm just gonna keep on waiting underneath the mistletoe"
+   },
+   {
+    "time": 114.75,
+    "text": "I won't make a list and send it to the North Pole for Saint Nick"
+   },
+   {
+    "time": 121.37,
+    "text": "I won't even stay awake to hear those magic reindeer click"
+   },
+   {
+    "time": 127.42,
+    "text": "'Cause I just want you here tonight"
+   },
+   {
+    "time": 130.71,
+    "text": "Holding on to me so tight"
+   },
+   {
+    "time": 133.71,
+    "text": "What more can I do?"
+   },
+   {
+    "time": 136.65,
+    "text": "Oh, baby, all I want for Christmas is you"
+   },
+   {
+    "time": 143.26,
+    "text": "You, baby"
+   },
+   {
+    "time": 146.12,
+    "text": "Oh-oh, all the lights are shining so brightly everywhere (so brightly, baby)"
+   },
+   {
+    "time": 153.22,
+    "text": "And the sound of children's laughter fills the air (oh, oh, yeah)"
+   },
+   {
+    "time": 159.53,
+    "text": "And everyone is singing (oh, yeah)"
+   },
+   {
+    "time": 162.81,
+    "text": "I hear those sleigh bells ringing"
+   },
+   {
+    "time": 165.77,
+    "text": "Santa, won't you bring me the one I really need? (Yeah, oh)"
+   },
+   {
+    "time": 168.82,
+    "text": "Won't you please bring my baby to me?"
+   },
+   {
+    "time": 171.93,
+    "text": "Oh, I don't want a lot for Christmas"
+   },
+   {
+    "time": 175.03,
+    "text": "This is all I'm asking for"
+   },
+   {
+    "time": 178.78,
+    "text": "I just wanna see my baby standing right outside my door"
+   },
+   {
+    "time": 184.75,
+    "text": "Oh, I just want you for my own"
+   },
+   {
+    "time": 187.99,
+    "text": "More than you could ever know"
+   },
+   {
+    "time": 191.54,
+    "text": "Make my wish come true"
+   },
+   {
+    "time": 194.29,
+    "text": "Oh, baby, all I want for Christmas is you"
+   },
+   {
+    "time": 204.57,
+    "text": "You, baby"
+   },
+   {
+    "time": 207.08,
+    "text": "All I want for Christmas is you, baby"
+   },
+   {
+    "time": 213.98,
+    "text": "All I want for Christmas is you, baby"
+   },
+   {
+    "time": 219.8,
+    "text": "All I want for Christmas is you, baby"
+   },
+   {
+    "time": 226.33,
+    "text": "All I want for Christmas (all I really want) is you, baby"
+   },
+   {
+    "time": 232.87,
+    "text": "All I want (I want) for Christmas (all I really want) is you, baby"
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "title": "Harana",
+  "artist": "Parokya Ni Edgar",
+  "audioSrc": "music/HARANA Parokya Ni Edgar.mp3",
+  "lyrics": [
+   {
+    "time": 13.82,
+    "text": "Uso pa ba ang harana?"
+   },
+   {
+    "time": 19.84,
+    "text": "Marahil ikaw ay nagtataka"
+   },
+   {
+    "time": 25.99,
+    "text": "Sino ba 'tong mukhang gago, nagkandarapa sa pagkanta"
+   },
+   {
+    "time": 31.74,
+    "text": "At nasisintunado sa kaba?"
+   },
+   {
+    "time": 38.58,
+    "text": "Mayro'n pang dalang mga rosas"
+   },
+   {
+    "time": 46.04,
+    "text": "Suot nama'y maong na kupas"
+   },
+   {
+    "time": 50.74,
+    "text": "At nariyan pa ang barkada, nakaporma, nakabarong"
+   },
+   {
+    "time": 57.4,
+    "text": "Sa awiting daig pa'ng minus one at sing along"
+   },
+   {
+    "time": 62.59,
+    "text": "Puno ang langit ng bituin, at kay lamig pa ng hangin"
+   },
+   {
+    "time": 70.28,
+    "text": "Sa 'yong tingin, ako'y nababaliw, giliw"
+   },
+   {
+    "time": 75.87,
+    "text": "At sa awitin kong ito, sana'y maibigan mo"
+   },
+   {
+    "time": 82.22,
+    "text": "Ibubuhos ko ang buong puso ko"
+   },
+   {
+    "time": 88.9,
+    "text": "Sa isang munting harana para sa 'yo"
+   },
+   {
+    "time": 106.27,
+    "text": "Hindi ba't parang isang sine?"
+   },
+   {
+    "time": 112.94,
+    "text": "Isang pelikulang romantiko"
+   },
+   {
+    "time": 118.13,
+    "text": "Hindi ba't ikaw ang bidang artista at ako ang 'yong leading man"
+   },
+   {
+    "time": 121.75,
+    "text": "Sa istoryang nagwawakas sa pag-ibig na wagas?"
+   },
+   {
+    "time": 130.29,
+    "text": "Puno ang langit ng bituin, at kay lamig pa ng hangin"
+   },
+   {
+    "time": 136.94,
+    "text": "Sa 'yong tingin, ako'y nababaliw, giliw"
+   },
+   {
+    "time": 142.96,
+    "text": "At sa awitin kong ito, sana'y maibigan mo"
+   },
+   {
+    "time": 150.61,
+    "text": "Ibubuhos ko ang buong puso ko"
+   },
+   {
+    "time": 156.13,
+    "text": "Sa isang munting harana para sa 'yo"
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "title": "Mahal Magmahal",
+  "artist": "Esremborak",
+  "audioSrc": "music/Mahal Magmahal Esremborak.mp3",
+  "lyrics": [
+   {
+    "time": 23,
+    "text": "[Verse 1]"
+   },
+   {
+    "time": 25.5,
+    "text": "Kayang-kaya kitang pa-ngitiin"
+   },
+   {
+    "time": 33,
+    "text": "Ipapangako sa 'yo ang bituin"
+   },
+   {
+    "time": 40.5,
+    "text": "Bitawan ang katagang 'Di kita iiwan"
+   },
+   {
+    "time": 48,
+    "text": "Panghawakang sasamahan kailan man"
+   },
+   {
+    "time": 55,
+    "text": "Ngunit saka na lang pakakawalan"
+   },
+   {
+    "time": 60,
+    "text": "Kung may sigurado na sa kawalan"
+   },
+   {
+    "time": 63.7,
+    "text": "Mahal ngayon ang magmahal"
+   },
+   {
+    "time": 67.7,
+    "text": "Mahal kita, pero mahal"
+   },
+   {
+    "time": 72.4,
+    "text": "Mahal na ang bigas"
+   },
+   {
+    "time": 75.9,
+    "text": "Pati lata ng sardinas"
+   },
+   {
+    "time": 79.9,
+    "text": "Kailangan ko, 'di lang pangarap"
+   },
+   {
+    "time": 84,
+    "text": "Kaya't kahit gaano pa kahirap"
+   },
+   {
+    "time": 87.45,
+    "text": "Ikaw pa rin ang pipiliin"
+   },
+   {
+    "time": 91.2,
+    "text": "Sapagkat ikaw ang aking minamahal"
+   },
+   {
+    "time": 94,
+    "text": "[Chorus]"
+   },
+   {
+    "time": 95,
+    "text": "Mahal magmahal, mahal magmahal"
+   },
+   {
+    "time": 98.7,
+    "text": "Mahal na mahal kita"
+   },
+   {
+    "time": 102.45,
+    "text": "Mahal magmahal, mahal magmahal"
+   },
+   {
+    "time": 109.95,
+    "text": "Mahal na mahal kita"
+   },
+   {
+    "time": 129.9,
+    "text": "[Verse 2]"
+   },
+   {
+    "time": 132.4,
+    "text": "Kayang-kaya kitang pa-ngitiin"
+   },
+   {
+    "time": 139.9,
+    "text": "Ipapangako sa 'yo ang bituin"
+   },
+   {
+    "time": 147.4,
+    "text": "Bitawan ang katagang 'Di kita iiwan"
+   },
+   {
+    "time": 154.9,
+    "text": "Panghawakang sasamahan kailan man"
+   },
+   {
+    "time": 161.9,
+    "text": "Ngunit saka na lang pakakawalan"
+   },
+   {
+    "time": 166.9,
+    "text": "Kung may sigurado na sa kawalan"
+   },
+   {
+    "time": 170.6,
+    "text": "Mahal ngayon ang magmahal"
+   },
+   {
+    "time": 174.6,
+    "text": "Mahal kita, pero mahal"
+   },
+   {
+    "time": 179.3,
+    "text": "Mahal na ang bigas"
+   },
+   {
+    "time": 182.8,
+    "text": "Pati lata ng sardinas"
+   },
+   {
+    "time": 186.8,
+    "text": "Kailangan ko, 'di lang pangarap"
+   },
+   {
+    "time": 190.9,
+    "text": "Kaya't kahit gaano pa kahirap"
+   },
+   {
+    "time": 194.35,
+    "text": "Ikaw pa rin ang pipiliin"
+   },
+   {
+    "time": 198.1,
+    "text": "Sapagkat ikaw ang aking minamahal"
+   },
+   {
+    "time": 200.9,
+    "text": "[Chorus]"
+   },
+   {
+    "time": 201.9,
+    "text": "Mahal magmahal, mahal magmahal"
+   },
+   {
+    "time": 205.6,
+    "text": "Mahal na mahal kita"
+   },
+   {
+    "time": 209.35,
+    "text": "Mahal magmahal, mahal magmahal"
+   },
+   {
+    "time": 216.85,
+    "text": "Mahal na mahal kita"
+   },
+   {
+    "time": 222,
+    "text": "[Bridge]"
+   },
+   {
+    "time": 224,
+    "text": "Kahit anong mangyari"
+   },
+   {
+    "time": 231.5,
+    "text": "Ikaw ang aking minamahal"
+   },
+   {
+    "time": 239,
+    "text": "Hindi ako magbabago"
+   },
+   {
+    "time": 246.5,
+    "text": "Ikaw lang ang pipiliin"
+   },
+   {
+    "time": 280,
+    "text": "[Chorus]"
+   },
+   {
+    "time": 282.3,
+    "text": "Mahal magmahal, mahal magmahal"
+   },
+   {
+    "time": 286.05,
+    "text": "Mahal na mahal kita"
+   },
+   {
+    "time": 289.8,
+    "text": "Mahal magmahal, mahal magmahal"
+   },
+   {
+    "time": 293.55,
+    "text": "Mahal na mahal kita"
+   },
+   {
+    "time": 296,
+    "text": "[Outro]"
+   },
+   {
+    "time": 297.3,
+    "text": "Mahal magmahal..."
+   },
+   {
+    "time": 304.8,
+    "text": "Mahal na mahal kita..."
+   },
+   {
+    "time": 312.3,
+    "text": "Mahal..."
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "title": "Till My Heartaches End",
+  "artist": "Ella Mae Saison",
+  "audioSrc": "music/TILL MY HEARTACHES END by Ella Mae .mp3",
+  "lyrics": [
+   {
+    "time": 18.58,
+    "text": "I recall when you said that you would never leave me"
+   },
+   {
+    "time": 25.46,
+    "text": "You told me more"
+   },
+   {
+    "time": 27.83,
+    "text": "So much more like when the time you whispered in my ear"
+   },
+   {
+    "time": 35.03,
+    "text": "There was heaven in my heart"
+   },
+   {
+    "time": 39.18,
+    "text": "I remember when you said that you'd be here forever"
+   },
+   {
+    "time": 47.75,
+    "text": "Then you left without even saying that you're leaving"
+   },
+   {
+    "time": 54.95,
+    "text": "I was hurt and it really won't be easy to forget yesterday"
+   },
+   {
+    "time": 65.05,
+    "text": "And I pray that you would stay"
+   },
+   {
+    "time": 68.86,
+    "text": "But then you're gone and, oh, so far away"
+   },
+   {
+    "time": 76.48,
+    "text": "I was afraid this time would come"
+   },
+   {
+    "time": 79.73,
+    "text": "I wasn't prepared to face this kind of hurtin' from within"
+   },
+   {
+    "time": 87.39,
+    "text": "I have learned to live my life beside you"
+   },
+   {
+    "time": 91.46,
+    "text": "Maybe I'll just dream of you tonight"
+   },
+   {
+    "time": 94.78,
+    "text": "And if into my dream you'll come and touch me once again"
+   },
+   {
+    "time": 102.4,
+    "text": "I'll just keep on dreaming till my heartaches end"
+   },
+   {
+    "time": 122.85,
+    "text": "And then you left without even saying that you're leaving"
+   },
+   {
+    "time": 129.95,
+    "text": "I was hurt and it really won't be easy to forget yesterday"
+   },
+   {
+    "time": 139.91,
+    "text": "And I pray that you would stay"
+   },
+   {
+    "time": 143.65,
+    "text": "But then you're gone and, oh, so far away"
+   },
+   {
+    "time": 151.15,
+    "text": "I was afraid this time would come"
+   },
+   {
+    "time": 154.66,
+    "text": "I wasn't prepared to face this kind of hurtin' from within"
+   },
+   {
+    "time": 161.89,
+    "text": "I have learned to live my life beside you"
+   },
+   {
+    "time": 165.86,
+    "text": "Maybe I'll just dream of you tonight"
+   },
+   {
+    "time": 169.4,
+    "text": "And if into my dream you'll come and touch me once again"
+   },
+   {
+    "time": 176.85,
+    "text": "I'll just keep on dreaming till my heartaches end"
+   },
+   {
+    "time": 193.01,
+    "text": "Woh oh, yeah"
+   },
+   {
+    "time": 195.38,
+    "text": "I was afraid this time would come"
+   },
+   {
+    "time": 198.89,
+    "text": "I wasn't prepared to face this kind of hurtin' from within"
+   },
+   {
+    "time": 206.19,
+    "text": "I have learned to live my life beside you"
+   },
+   {
+    "time": 209.81,
+    "text": "Maybe I'll just dream of you tonight"
+   },
+   {
+    "time": 213.35,
+    "text": "And if into my dream you'll come and touch me once again"
+   },
+   {
+    "time": 221.19,
+    "text": "I'll just keep on dreaming till my heartaches end"
+   },
+   {
+    "time": 228.67,
+    "text": "Keep on dreaming till my heartaches end..."
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "title": "A Very Special Love",
+  "artist": "Sarah Geronimo",
+  "audioSrc": "music/A Very Special Love Sarah Geronimo.mp3",
+  "lyricLeadSeconds": 0,
+  "lyrics": [
+   {
+    "time": 13.23,
+    "text": "I never believed in love"
+   },
+   {
+    "time": 19.56,
+    "text": "I was deceived by love"
+   },
+   {
+    "time": 24.3,
+    "text": "I never had much luck with lovers before"
+   },
+   {
+    "time": 32.13,
+    "text": "And I couldn't compete"
+   },
+   {
+    "time": 36.23,
+    "text": "I seemed just part of the street"
+   },
+   {
+    "time": 41.06,
+    "text": "To be walked on by everyone but then..."
+   },
+   {
+    "time": 51.42,
+    "text": "Then I found a very special love in you"
+   },
+   {
+    "time": 58.16,
+    "text": "It's a feeling that's so totally new"
+   },
+   {
+    "time": 62.3,
+    "text": "Over and over, it's burning inside"
+   },
+   {
+    "time": 70.59,
+    "text": "I found a very special love in you"
+   },
+   {
+    "time": 77.06,
+    "text": "And it almost breaks me in two"
+   },
+   {
+    "time": 81.08,
+    "text": "Squeezing me tighter"
+   },
+   {
+    "time": 84.7,
+    "text": "But I'm never gonna let go"
+   },
+   {
+    "time": 99.16,
+    "text": "You're not like the rest"
+   },
+   {
+    "time": 102.75,
+    "text": "I know you're one of the best"
+   },
+   {
+    "time": 107.75,
+    "text": "You give more than you should and take nothing in return"
+   },
+   {
+    "time": 118.04,
+    "text": "Stay always with me"
+   },
+   {
+    "time": 122.34,
+    "text": "And I always will be"
+   },
+   {
+    "time": 126.78,
+    "text": "The one person that you can count on always to love you"
+   },
+   {
+    "time": 136.45,
+    "text": "And I found a very special love in you"
+   },
+   {
+    "time": 143.71,
+    "text": "It's a feeling that's so totally new"
+   },
+   {
+    "time": 147.88,
+    "text": "Over and over, it's burning inside"
+   },
+   {
+    "time": 156.03,
+    "text": "I found a very special love in you"
+   },
+   {
+    "time": 162.72,
+    "text": "And it almost breaks me in two"
+   },
+   {
+    "time": 166.85,
+    "text": "Squeezing me tighter"
+   },
+   {
+    "time": 170.06,
+    "text": "But I'm never gonna let go"
+   },
+   {
+    "time": 179.77,
+    "text": "But I..."
+   },
+   {
+    "time": 186.69,
+    "text": "Oh, I found a very special love in you"
+   },
+   {
+    "time": 193.69,
+    "text": "It's a feeling that's so totally new"
+   },
+   {
+    "time": 197.43,
+    "text": "Over and over, it's burning inside"
+   },
+   {
+    "time": 205.43,
+    "text": "And I found a very special love in you"
+   },
+   {
+    "time": 212.79,
+    "text": "And it almost breaks me in two"
+   },
+   {
+    "time": 216.79,
+    "text": "Squeezing me tighter"
+   },
+   {
+    "time": 219.91,
+    "text": "But I'm never gonna let go"
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "title": "Yesterday Once More",
+  "artist": "The Carpenters",
+  "audioSrc": "music/YESTERDAY ONCE MORE The Carpenters HD Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 14.9,
+    "text": "When I was young"
+   },
+   {
+    "time": 16.61,
+    "text": "I'd listen to the radio"
+   },
+   {
+    "time": 20.91,
+    "text": "Waitin' for my favorite songs"
+   },
+   {
+    "time": 26.94,
+    "text": "When they played I'd sing along"
+   },
+   {
+    "time": 31.58,
+    "text": "It made me smile"
+   },
+   {
+    "time": 38.24,
+    "text": "Those were such happy times"
+   },
+   {
+    "time": 41.85,
+    "text": "And not so long ago"
+   },
+   {
+    "time": 44.97,
+    "text": "How I wondered where they'd gone"
+   },
+   {
+    "time": 50.14,
+    "text": "But they're back again"
+   },
+   {
+    "time": 53.54,
+    "text": "Just like a long lost friend"
+   },
+   {
+    "time": 56.79,
+    "text": "All the songs I loved so well"
+   },
+   {
+    "time": 61.85,
+    "text": "Every sha-la-la-la"
+   },
+   {
+    "time": 65.56,
+    "text": "Every whoa-ooh-whoa"
+   },
+   {
+    "time": 68.56,
+    "text": "Still shines"
+   },
+   {
+    "time": 73.64,
+    "text": "Every shing-a-ling-a-ling"
+   },
+   {
+    "time": 77.05,
+    "text": "That they're startin' to sing"
+   },
+   {
+    "time": 79.81,
+    "text": "So fine"
+   },
+   {
+    "time": 85.38,
+    "text": "When they get to the part"
+   },
+   {
+    "time": 88.32,
+    "text": "Where he's breakin' her heart"
+   },
+   {
+    "time": 91.24,
+    "text": "It can really make me cry"
+   },
+   {
+    "time": 95.62,
+    "text": "Just like before"
+   },
+   {
+    "time": 101.86,
+    "text": "It's yesterday once more"
+   },
+   {
+    "time": 114.5,
+    "text": "Lookin' back on"
+   },
+   {
+    "time": 116.94,
+    "text": "How it was in years gone by"
+   },
+   {
+    "time": 120.52,
+    "text": "And the good times that I had"
+   },
+   {
+    "time": 126.49,
+    "text": "Makes today seem rather sad"
+   },
+   {
+    "time": 131.47,
+    "text": "So much has changed"
+   },
+   {
+    "time": 137.98,
+    "text": "It was songs of love"
+   },
+   {
+    "time": 141.49,
+    "text": "That I would sing to them"
+   },
+   {
+    "time": 144.56,
+    "text": "And I'd memorize each word"
+   },
+   {
+    "time": 149.64,
+    "text": "Those old melodies"
+   },
+   {
+    "time": 153.1,
+    "text": "Still sound so good to me"
+   },
+   {
+    "time": 156.24,
+    "text": "As they melt the years away"
+   },
+   {
+    "time": 161.35,
+    "text": "Every Sha-la-la-la"
+   },
+   {
+    "time": 164.95,
+    "text": "Every whoa-ooh-whoa"
+   },
+   {
+    "time": 167.86,
+    "text": "Still shines"
+   },
+   {
+    "time": 172.75,
+    "text": "Every shing-a-ling-a-ling"
+   },
+   {
+    "time": 176.7,
+    "text": "That they're startin' to sing"
+   },
+   {
+    "time": 179.57,
+    "text": "So fine"
+   },
+   {
+    "time": 185.05,
+    "text": "All my best memories"
+   },
+   {
+    "time": 188.23,
+    "text": "Come back clearly to me"
+   },
+   {
+    "time": 191.01,
+    "text": "Some can even make me cry"
+   },
+   {
+    "time": 195.54,
+    "text": "Just like before"
+   },
+   {
+    "time": 201.81,
+    "text": "It's yesterday once more"
+   },
+   {
+    "time": 208.15,
+    "text": "Every sha-la-la-la"
+   },
+   {
+    "time": 211.81,
+    "text": "Every whoa-ooh-whoa"
+   },
+   {
+    "time": 214.74,
+    "text": "Still shines"
+   },
+   {
+    "time": 219.78,
+    "text": "Every shing-a-ling-a-ling"
+   },
+   {
+    "time": 223.93,
+    "text": "That they're startin' to sing"
+   },
+   {
+    "time": 226.81,
+    "text": "So fine"
+   },
+   {
+    "time": 231.65,
+    "text": "Every Sha-la-la-la"
+   },
+   {
+    "time": 235.15,
+    "text": "Every whoa-ooh whoa"
+   },
+   {
+    "time": 237.86,
+    "text": "Still shines"
+   }
+  ]
+ },
+ 
+ {
+  "id": 19,
+  "title": "Kahit Maputi Na Ang Buhok Ko",
+  "artist": "Rey Valera",
+  "audioSrc": "music/KAHIT MAPUTI NA ANG BUHOK KO Rey Valera HD Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 14.75,
+    "text": "Kung tayo'y matanda na"
+   },
+   {
+    "time": 18.1,
+    "text": "Sana'y di tayo magbago"
+   },
+   {
+    "time": 23.89,
+    "text": "At kailan ma'y, nasaan ma'y"
+   },
+   {
+    "time": 29.37,
+    "text": "Ito ang pangarap ko"
+   },
+   {
+    "time": 33.4,
+    "text": "Makuha mo pa kayang"
+   },
+   {
+    "time": 37,
+    "text": "Ako'y hagkan at yakapin ooh"
+   },
+   {
+    "time": 42.55,
+    "text": "Hanggang sa pagtanda natin"
+   },
+   {
+    "time": 51.7,
+    "text": "Nagtatanong lang sa 'yo"
+   },
+   {
+    "time": 55.71,
+    "text": "Ako pa kaya'y ibigin mo"
+   },
+   {
+    "time": 61.1,
+    "text": "Kung maputi na ang buhok ko"
+   },
+   {
+    "time": 74.15,
+    "text": "Pagdating ng araw"
+   },
+   {
+    "time": 77.08,
+    "text": "Ang 'yong buhok"
+   },
+   {
+    "time": 78.93,
+    "text": "Ay puputi na rin"
+   },
+   {
+    "time": 83.29,
+    "text": "Sabay tayong mangangarap"
+   },
+   {
+    "time": 88.28,
+    "text": "Sa nakaraan natin"
+   },
+   {
+    "time": 92.8,
+    "text": "Ang nakalipas ay ibabalik natin ooh"
+   },
+   {
+    "time": 106.5,
+    "text": "Ipapaalala ko sa 'yo"
+   },
+   {
+    "time": 113.35,
+    "text": "Ang aking pangako"
+   },
+   {
+    "time": 117.15,
+    "text": "Na ang pag-ibig ko'y laging sa 'yo"
+   },
+   {
+    "time": 121.85,
+    "text": "Kahit maputi na ang buhok ko"
+   },
+   {
+    "time": 130,
+    "text": "Nana nana nana nanana"
+   },
+   {
+    "time": 147.6,
+    "text": "Ang nakalipas ay ibabalik natin ooh"
+   },
+   {
+    "time": 161.3,
+    "text": "Ipapaalala ko sa 'yo"
+   },
+   {
+    "time": 168.15,
+    "text": "Ang aking pangako"
+   },
+   {
+    "time": 171.95,
+    "text": "Na ang pag-ibig ko'y laging sa 'yo"
+   },
+   {
+    "time": 176.65,
+    "text": "Kahit maputi na ang buhok ko"
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "title": "At Ang Hirap",
+  "artist": "Angeline Quinto",
+  "audioSrc": "music/AT ANG HIRAP by Angeline Quinto.mp3",
+  "lyrics": [
+   {
+    "time": 15.92,
+    "text": "Naglalagay ng kolorete"
+   },
+   {
+    "time": 19.71,
+    "text": "Sa aking mukha"
+   },
+   {
+    "time": 23.25,
+    "text": "Para di nila malaman"
+   },
+   {
+    "time": 27.19,
+    "text": "Ang tunay na naganap"
+   },
+   {
+    "time": 30.18,
+    "text": "Na ikaw at ako"
+   },
+   {
+    "time": 33.57,
+    "text": "Ay hindi na"
+   },
+   {
+    "time": 41.88,
+    "text": "Ineensayo pa ang mga ngiti"
+   },
+   {
+    "time": 45.55,
+    "text": "Para di halata"
+   },
+   {
+    "time": 49.42,
+    "text": "Damdamin ko'y pinipigil"
+   },
+   {
+    "time": 52.68,
+    "text": "Sa loob umiiyak"
+   },
+   {
+    "time": 56.05,
+    "text": "Dahil ikaw at ako"
+   },
+   {
+    "time": 59.65,
+    "text": "Ay hindi na"
+   },
+   {
+    "time": 65.33,
+    "text": "At ang hirap"
+   },
+   {
+    "time": 67.58,
+    "text": "Magpapanggap pa ba ako"
+   },
+   {
+    "time": 71.5,
+    "text": "Na ako ay masaya"
+   },
+   {
+    "time": 74.98,
+    "text": "Kahit ang totoo ay"
+   },
+   {
+    "time": 78.59,
+    "text": "Talagang wala ka na"
+   },
+   {
+    "time": 82.04,
+    "text": "At kung bukas"
+   },
+   {
+    "time": 84.25,
+    "text": "Pagmulat ng aking mata"
+   },
+   {
+    "time": 87.75,
+    "text": "May mahal ka ng iba"
+   },
+   {
+    "time": 91.68,
+    "text": "Wala na akong magagawa"
+   },
+   {
+    "time": 96.18,
+    "text": "'Di ba"
+   },
+   {
+    "time": 113.81,
+    "text": "Paano ko sasabihin"
+   },
+   {
+    "time": 117.23,
+    "text": "Sa mga kaibigan ko"
+   },
+   {
+    "time": 121.14,
+    "text": "Kung ako rin ang sisisihin"
+   },
+   {
+    "time": 124.92,
+    "text": "Nabulagan ako"
+   },
+   {
+    "time": 127.89,
+    "text": "Na ikaw at ako ay wala na (wala na)"
+   },
+   {
+    "time": 137.3,
+    "text": "At ang hirap"
+   },
+   {
+    "time": 139.91,
+    "text": "Magpapanggap pa ba ako"
+   },
+   {
+    "time": 143.7,
+    "text": "Na ako ay masaya"
+   },
+   {
+    "time": 147.08,
+    "text": "Kahit ang totoo ay"
+   },
+   {
+    "time": 150.55,
+    "text": "Talagang wala ka na"
+   },
+   {
+    "time": 153.96,
+    "text": "At kung bukas"
+   },
+   {
+    "time": 156.62,
+    "text": "Pagmulat ng aking mata"
+   },
+   {
+    "time": 160.24,
+    "text": "May mahal ka ng iba"
+   },
+   {
+    "time": 163.96,
+    "text": "Wala na akong magagawa"
+   },
+   {
+    "time": 168.22,
+    "text": "'Di ba"
+   },
+   {
+    "time": 171.22,
+    "text": "Saan ba ako nagkamali (saan ba ako nagkamali)"
+   },
+   {
+    "time": 173.89,
+    "text": "'Di ko maintindihan (di ko maintindihan)"
+   },
+   {
+    "time": 178.18,
+    "text": "Kung sino pa'ng nagmamahal"
+   },
+   {
+    "time": 181.17,
+    "text": "Siya pang naiiwan"
+   },
+   {
+    "time": 184.86,
+    "text": "Siya pang naiiwan"
+   },
+   {
+    "time": 192.84,
+    "text": "At ang hirap"
+   },
+   {
+    "time": 195.36,
+    "text": "Magpapanggap pa ba ako"
+   },
+   {
+    "time": 199.09,
+    "text": "Na ako ay masaya"
+   },
+   {
+    "time": 202.55,
+    "text": "Kahit ang totoo ay"
+   },
+   {
+    "time": 206.1,
+    "text": "Talagang wala ka na"
+   },
+   {
+    "time": 209.54,
+    "text": "At kung bukas"
+   },
+   {
+    "time": 212.09,
+    "text": "Pagmulat ng aking mata"
+   },
+   {
+    "time": 215.7,
+    "text": "May mahal ka ng iba"
+   },
+   {
+    "time": 219.22,
+    "text": "Wala na akong magagawa"
+   },
+   {
+    "time": 223.62,
+    "text": "'Di ba"
+   }
+  ]
+ },
+ {
+  "id": 21,
+  "title": "Wala Na Bang Pag-ibig",
+  "artist": "Jaya",
+  "audioSrc": "music/Wala na bang pag ibig JAYA KARAOKE.mp3",
+  "lyrics": [
+   {
+    "time": 32.09,
+    "text": "Makakaya ko ba kung mawawala ka sa 'king piling?"
+   },
+   {
+    "time": 40.76,
+    "text": "Paano ba aaminin?"
+   },
+   {
+    "time": 43.74,
+    "text": "Halik at yakap mo ay 'di ko na kayang isipin"
+   },
+   {
+    "time": 52.22,
+    "text": "Kung may paglalambing"
+   },
+   {
+    "time": 55.63,
+    "text": "'Pag wala ka na sa aking tabi"
+   },
+   {
+    "time": 59.77,
+    "text": "Tunay na 'di magbabalik"
+   },
+   {
+    "time": 64.25,
+    "text": "Ang dating pagmamahalan, pagsusuyuan"
+   },
+   {
+    "time": 72.36,
+    "text": "At tuluyan bang hahayaan?"
+   },
+   {
+    "time": 79.71,
+    "text": "Wala na bang pag-ibig sa puso mo?"
+   },
+   {
+    "time": 86.97,
+    "text": "At 'di mo na kailangan"
+   },
+   {
+    "time": 91.4,
+    "text": "Ang pag-ibig na dati'y walang hanggan"
+   },
+   {
+    "time": 98.3,
+    "text": "Paano kaya ang bawat nagdaan?"
+   },
+   {
+    "time": 116.07,
+    "text": "Makakaya ko ba kung tuluyang ika'y wala na"
+   },
+   {
+    "time": 124.68,
+    "text": "At 'di na makikita?"
+   },
+   {
+    "time": 127.77,
+    "text": "Paano ang gabi kapag ika'y naaalala?"
+   },
+   {
+    "time": 136.02,
+    "text": "Saan ako pupunta?"
+   },
+   {
+    "time": 139.43,
+    "text": "'Pag wala ka na sa aking tabi"
+   },
+   {
+    "time": 144.27,
+    "text": "Tunay na 'di magbabalik"
+   },
+   {
+    "time": 148.67,
+    "text": "Ang dating pagmamahalan, pagsusuyuan"
+   },
+   {
+    "time": 156.44,
+    "text": "At tuluyan bang hahayaan?"
+   },
+   {
+    "time": 163.87,
+    "text": "Wala na bang pag-ibig sa puso mo?"
+   },
+   {
+    "time": 171.11,
+    "text": "At 'di mo na kailangan"
+   },
+   {
+    "time": 175.57,
+    "text": "Ang pag-ibig na dati'y walang hanggan"
+   },
+   {
+    "time": 182.98,
+    "text": "Paano kaya ang bawat nagdaan?"
+   },
+   {
+    "time": 191.76,
+    "text": "Wala na bang, wala na bang pag-ibig sa puso mo?"
+   },
+   {
+    "time": 200.26,
+    "text": "At 'di mo na kailangan"
+   },
+   {
+    "time": 204.73,
+    "text": "Ang pag-ibig na dati'y walang hanggan"
+   },
+   {
+    "time": 212.05,
+    "text": "Paano kaya?"
+   },
+   {
+    "time": 216.51,
+    "text": "Wala na bang pag-ibig sa puso mo?"
+   },
+   {
+    "time": 223.58,
+    "text": "At 'di mo na kailangan"
+   },
+   {
+    "time": 228.05,
+    "text": "Ang pag-ibig na dati'y walang hanggan"
+   },
+   {
+     "time": 233.4,
+    "text": "Paano kaya ang bawat nagdaan?"
+   },
+   {
+     "time": 237.5,
+    "text": "Wala na ba?"
+   },
+   {
+     "time": 240.5,
+    "text": "Wala na bang pag-ibig?"
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "title": "Valentine",
+  "artist": "Jim Brickman & Martina McBride",
+  "audioSrc": "music/Jim Brickman Martina McBride Valentine Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 11.86,
+    "text": "If there were no words"
+   },
+   {
+    "time": 16.77,
+    "text": "No way to speak"
+   },
+   {
+    "time": 20.16,
+    "text": "I would still hear you"
+   },
+   {
+    "time": 24.22,
+    "text": "If there were no tears"
+   },
+   {
+    "time": 27.01,
+    "text": "No way to feel inside"
+   },
+   {
+    "time": 30.35,
+    "text": "I'd still feel for you"
+   },
+   {
+    "time": 33.34,
+    "text": "And even if the sun refused to shine"
+   },
+   {
+    "time": 39.08,
+    "text": "Even if romance ran out of rhyme"
+   },
+   {
+    "time": 45.55,
+    "text": "You would still have my heart"
+   },
+   {
+    "time": 47.99,
+    "text": "Until the end of time"
+   },
+   {
+    "time": 53.32,
+    "text": "You're all I need, my love, my valentine"
+   },
+   {
+    "time": 68.58,
+    "text": "All of my life"
+   },
+   {
+    "time": 72.43,
+    "text": "I have been waiting for"
+   },
+   {
+    "time": 75.88,
+    "text": "All you give to me"
+   },
+   {
+    "time": 79.65,
+    "text": "You've opened my eyes"
+   },
+   {
+    "time": 82.33,
+    "text": "And shown me how to love unselfishly"
+   },
+   {
+    "time": 88.37,
+    "text": "I've dreamed of this a thousand times before"
+   },
+   {
+    "time": 93.97,
+    "text": "In my dreams, I couldn't love you more"
+   },
+   {
+    "time": 100.55,
+    "text": "I will give you my heart"
+   },
+   {
+    "time": 103.36,
+    "text": "Until the end of time"
+   },
+   {
+    "time": 108.46,
+    "text": "You're all I need, my love, my valentine"
+   },
+   {
+    "time": 133.55,
+    "text": "And even if the sun refused to shine"
+   },
+   {
+    "time": 139.67,
+    "text": "Even if romance ran out of rhyme"
+   },
+   {
+    "time": 145.92,
+    "text": "You would still have my heart"
+   },
+   {
+    "time": 148.5,
+    "text": "Until the end of time"
+   },
+   {
+    "time": 153.94,
+    "text": "'Cause all I need is you, my valentine"
+   },
+   {
+    "time": 160.25,
+    "text": "Oh-oh"
+   },
+   {
+    "time": 163.84,
+    "text": "You're all I need, my love, my valentine, oh-oh"
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "title": "Bakit Ba Ikaw",
+  "artist": "Michael Pangilinan",
+  "audioSrc": "music/Bakit Ba Ikaw Michael Pangilinan Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 15.12,
+    "text": "Mula nang aking masilayan, tinataglay mong kagandahan"
+   },
+   {
+    "time": 23.67,
+    "text": "'Di na maawat ang pusong sa'yo ay magmahal"
+   },
+   {
+    "time": 31.06,
+    "text": "Laman ka ng puso't isipan, 'di na kita maiiwasan"
+   },
+   {
+    "time": 39.54,
+    "text": "Pag-ibig ko sana ay pagbigyan"
+   },
+   {
+    "time": 46.46,
+    "text": "Bakit ba ikaw ang naiisip ko at 'di na mawala-wala pa?"
+   },
+   {
+    "time": 54.81,
+    "text": "Kahit na alam ko na ang puso mo ay may mahal na ngang iba"
+   },
+   {
+    "time": 62.46,
+    "text": "Ayaw nang paawat ng aking damdamin, tunay na mahal ka na"
+   },
+   {
+    "time": 71.68,
+    "text": "Sana'y hayaan mong ibigin kita, maghihintay pa rin at aasa"
+   },
+   {
+    "time": 91.12,
+    "text": "Masaya ka ba 'pag siya ang kasama, 'di mo na ba ako naaalala?"
+   },
+   {
+    "time": 100.55,
+    "text": "Mukha mo ay bakit 'di ko malimot-limot pa?"
+   },
+   {
+    "time": 107.06,
+    "text": "Laman ka ng puso't isipan, 'di na kita maiiwasan"
+   },
+   {
+    "time": 115.96,
+    "text": "Pag-ibig ko sana ay pagbigyan"
+   },
+   {
+    "time": 122.46,
+    "text": "Bakit ba ikaw ang naiisip ko at 'di na mawala-wala pa?"
+   },
+   {
+    "time": 131.21,
+    "text": "Kahit na alam ko na ang puso mo ay may mahal na ngang iba"
+   },
+   {
+    "time": 138.37,
+    "text": "Ayaw nang paawat ng aking damdamin, tunay na mahal ka na"
+   },
+   {
+    "time": 147.68,
+    "text": "Sana'y hayaan mong ibigin kita, maghihintay pa rin at aasa"
+   },
+   {
+    "time": 162.27,
+    "text": "Sa pag-ibig mo na may nagmamay-ari na"
+   },
+   {
+    "time": 171.06,
+    "text": "Nais ko lang malaman mo na minamahal kita"
+   },
+   {
+    "time": 178.46,
+    "text": "Bakit ba ikaw ang naiisip ko at 'di na mawala-wala pa?"
+   },
+   {
+    "time": 186.81,
+    "text": "Kahit na alam ko na ang puso mo ay may mahal na ngang iba"
+   },
+   {
+    "time": 194.46,
+    "text": "Ayaw nang paawat ng aking damdamin, tunay na mahal ka na"
+   },
+   {
+    "time": 203.68,
+    "text": "Sana'y hayaan mong ibigin kita, maghihintay pa rin at aasa"
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "title": "Yesterday Once More",
+  "artist": "The Carpenters",
+  "audioSrc": "music/YESTERDAY ONCE MORE Carpenters KARAOKE VERSION.mp3",
+  "lyrics": [
+   {
+    "time": 7.05,
+    "text": "When I was young"
+   },
+   {
+    "time": 8.8,
+    "text": "I'd listen to the radio"
+   },
+   {
+    "time": 13.21,
+    "text": "Waitin' for my favorite songs"
+   },
+   {
+    "time": 19.38,
+    "text": "When they played I'd sing along"
+   },
+   {
+    "time": 24.14,
+    "text": "It made me smile"
+   },
+   {
+    "time": 30.96,
+    "text": "Those were such happy times"
+   },
+   {
+    "time": 34.66,
+    "text": "And not so long ago"
+   },
+   {
+    "time": 37.86,
+    "text": "How I wondered where they'd gone"
+   },
+   {
+    "time": 43.15,
+    "text": "But they're back again"
+   },
+   {
+    "time": 46.64,
+    "text": "Just like a long lost friend"
+   },
+   {
+    "time": 49.96,
+    "text": "All the songs I loved so well"
+   },
+   {
+    "time": 55.15,
+    "text": "Every sha-la-la-la"
+   },
+   {
+    "time": 58.95,
+    "text": "Every whoa-ooh-whoa"
+   },
+   {
+    "time": 62.02,
+    "text": "Still shines"
+   },
+   {
+    "time": 67.22,
+    "text": "Every shing-a-ling-a-ling"
+   },
+   {
+    "time": 70.71,
+    "text": "That they're startin' to sing"
+   },
+   {
+    "time": 73.54,
+    "text": "So fine"
+   },
+   {
+    "time": 79.24,
+    "text": "When they get to the part"
+   },
+   {
+    "time": 82.25,
+    "text": "Where he's breakin' her heart"
+   },
+   {
+    "time": 85.24,
+    "text": "It can really make me cry"
+   },
+   {
+    "time": 89.72,
+    "text": "Just like before"
+   },
+   {
+    "time": 96.11,
+    "text": "It's yesterday once more"
+   },
+   {
+    "time": 109.05,
+    "text": "Lookin' back on"
+   },
+   {
+    "time": 111.55,
+    "text": "How it was in years gone by"
+   },
+   {
+    "time": 115.23,
+    "text": "And the good times that I had"
+   },
+   {
+    "time": 121.36,
+    "text": "Makes today seem rather sad"
+   },
+   {
+    "time": 126.47,
+    "text": "So much has changed"
+   },
+   {
+    "time": 133.15,
+    "text": "It was songs of love"
+   },
+   {
+    "time": 136.76,
+    "text": "That I would sing to them"
+   },
+   {
+    "time": 139.91,
+    "text": "And I'd memorize each word"
+   },
+   {
+    "time": 145.13,
+    "text": "Those old melodies"
+   },
+   {
+    "time": 148.68,
+    "text": "Still sound so good to me"
+   },
+   {
+    "time": 151.9,
+    "text": "As they melt the years away"
+   },
+   {
+    "time": 157.15,
+    "text": "Every Sha-la-la-la"
+   },
+   {
+    "time": 160.84,
+    "text": "Every whoa-ooh-whoa"
+   },
+   {
+    "time": 163.82,
+    "text": "Still shines"
+   },
+   {
+    "time": 168.84,
+    "text": "Every shing-a-ling-a-ling"
+   },
+   {
+    "time": 172.9,
+    "text": "That they're startin' to sing"
+   },
+   {
+    "time": 175.84,
+    "text": "So fine"
+   },
+   {
+    "time": 181.46,
+    "text": "All my best memories"
+   },
+   {
+    "time": 184.72,
+    "text": "Come back clearly to me"
+   },
+   {
+    "time": 187.57,
+    "text": "Some can even make me cry"
+   },
+   {
+    "time": 192.21,
+    "text": "Just like before"
+   },
+   {
+    "time": 198.65,
+    "text": "It's yesterday once more"
+   },
+   {
+    "time": 205.15,
+    "text": "Every sha-la-la-la"
+   },
+   {
+    "time": 208.89,
+    "text": "Every whoa-ooh-whoa"
+   },
+   {
+    "time": 211.88,
+    "text": "Still shines"
+   },
+   {
+    "time": 217.03,
+    "text": "Every shing-a-ling-a-ling"
+   },
+   {
+    "time": 221.26,
+    "text": "That they're startin' to sing"
+   },
+   {
+    "time": 224.21,
+    "text": "So fine"
+   },
+   {
+    "time": 229.15,
+    "text": "Every Sha-la-la-la"
+   },
+   {
+    "time": 232.65,
+    "text": "Every whoa-ooh whoa"
+   },
+   {
+    "time": 235.36,
+    "text": "Still shines"
+   }
+  ]
+ },
+ {
+  "id": 25,
+  "title": "Nandito Ako",
+  "artist": "Rob Deniel",
+  "audioSrc": "music/Nandito Ako Rob Deniel Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 27.6,
+    "text": "Mayro'n akong nais malaman"
+   },
+   {
+    "time": 35.1,
+    "text": "Maaari bang magtanong?"
+   },
+   {
+    "time": 42.6,
+    "text": "Alam mo bang matagal na kitang iniibig?"
+   },
+   {
+    "time": 50.1,
+    "text": "Matagal na akong naghihintay"
+   },
+   {
+    "time": 57.6,
+    "text": "Ngunit mayro'n ka nang ibang minamahal"
+   },
+   {
+    "time": 65.1,
+    "text": "At kung kaya't ako'y 'di mo pinapansin"
+   },
+   {
+    "time": 72.6,
+    "text": "Kung gano'n pa man, nais kong malaman mo"
+   },
+   {
+    "time": 80.1,
+    "text": "Ang puso kong ito'y para lang sa 'yo"
+   },
+   {
+    "time": 87.6,
+    "text": "Nandito ako, umiibig sa 'yo"
+   },
+   {
+    "time": 95.1,
+    "text": "Kahit na nagdurugo ang puso"
+   },
+   {
+    "time": 102.6,
+    "text": "At kung sakaling iwanan ka niya"
+   },
+   {
+    "time": 110.1,
+    "text": "Huwag kang mag-alala"
+   },
+   {
+    "time": 114,
+    "text": "May nagmamahal sa 'yo, nandito ako"
+   },
+   {
+    "time": 125.6,
+    "text": "Nandito ako, umiibig sa 'yo"
+   },
+   {
+    "time": 133.1,
+    "text": "Kahit na nagdurugo ang puso"
+   },
+   {
+    "time": 140.6,
+    "text": "At kung sakaling iwanan ka niya"
+   },
+   {
+    "time": 148.1,
+    "text": "Huwag kang mag-alala"
+   },
+   {
+    "time": 151.9,
+    "text": "May nagmamahal sa 'yo, nandito ako"
+   },
+   {
+    "time": 155.6,
+    "text": "Nandito ako, umiibig sa 'yo"
+   },
+   {
+    "time": 163.1,
+    "text": "Kahit na nagdurugo ang puso"
+   },
+   {
+    "time": 170.6,
+    "text": "At kung sakaling iwanan ka niya"
+   },
+   {
+    "time": 178.1,
+    "text": "Huwag kang mag-alala"
+   },
+   {
+    "time": 182,
+    "text": "May nagmamahal sa 'yo, nandito ako"
+   },
+   {
+    "time": 193.2,
+    "text": "Huwag kang mag-alala"
+   },
+   {
+    "time": 197.1,
+    "text": "May nagmamahal sa 'yo, nandito ako"
+   }
+  ]
+ },
+
+ {
+  "id": 26,
+  "title": "Hopelessly Devoted to You",
+  "artist": "Olivia Newton-John",
+  "audioSrc": "music/Olivia Newton John Hopelessly Devoted To You from Grease Karaoke Version.mp3",
+  "lyrics": [
+   {
+    "time": 12.82,
+    "text": "Guess mine is not the first heart broken"
+   },
+   {
+    "time": 19.35,
+    "text": "My eyes are not the first to cry"
+   },
+   {
+    "time": 26.25,
+    "text": "I'm not the first to know"
+   },
+   {
+    "time": 29.18,
+    "text": "There's just no getting over you"
+   },
+   {
+    "time": 38.88,
+    "text": "I know I'm just a fool who's willing"
+   },
+   {
+    "time": 45.36,
+    "text": "To sit around and wait for you"
+   },
+   {
+    "time": 52.07,
+    "text": "But baby, can't you see there's nothing else for me to do?"
+   },
+   {
+    "time": 61.66,
+    "text": "I'm hopelessly devoted to you"
+   },
+   {
+    "time": 69.12,
+    "text": "But now there's nowhere to hide"
+   },
+   {
+    "time": 74.41,
+    "text": "Since you pushed my love aside"
+   },
+   {
+    "time": 77.55,
+    "text": "I'm out of my head"
+   },
+   {
+    "time": 81.34,
+    "text": "Hopelessly devoted to you"
+   },
+   {
+    "time": 87.88,
+    "text": "Hopelessly devoted to you"
+   },
+   {
+    "time": 97.65,
+    "text": "Hopelessly devoted to you"
+   },
+   {
+    "time": 107.09,
+    "text": "My head is sayin', \"Fool, forget him\""
+   },
+   {
+    "time": 113.62,
+    "text": "My heart is sayin', \"Don't let go"
+   },
+   {
+    "time": 120.38,
+    "text": "Hold on to the end\", that's what I intend to do"
+   },
+   {
+    "time": 129.94,
+    "text": "I'm hopelessly devoted to you"
+   },
+   {
+    "time": 137.38,
+    "text": "But now there's no way to hide"
+   },
+   {
+    "time": 142.65,
+    "text": "Since you pushed my love aside"
+   },
+   {
+    "time": 145.93,
+    "text": "I'm outta my head"
+   },
+   {
+    "time": 149.68,
+    "text": "Hopelessly devoted to you"
+   },
+   {
+    "time": 156.17,
+    "text": "Hopelessly devoted to you"
+   },
+   {
+    "time": 165.95,
+    "text": "Hopelessly devoted to you"
+   }
+  ]
+ },
+ {
+  "id": 27,
+  "title": "She's Gone",
+  "artist": "Steelheart",
+  "audioSrc": "music/SHE S GONE Steelheart HD Karaoke.mp3",
+  "lyrics": [
+   {
+    "time": 68.1,
+    "text": "She's gone"
+   },
+   {
+    "time": 71.39,
+    "text": "Out of my life"
+   },
+   {
+    "time": 74.7,
+    "text": "I was wrong"
+   },
+   {
+    "time": 78.43,
+    "text": "I'm to blame"
+   },
+   {
+    "time": 80.54,
+    "text": "I was so untrue"
+   },
+   {
+    "time": 87.24,
+    "text": "I can't live without her love"
+   },
+   {
+    "time": 95.95,
+    "text": "In my life"
+   },
+   {
+    "time": 98.97,
+    "text": "There's just an empty space"
+   },
+   {
+    "time": 103.33,
+    "text": "All my dreams are lost"
+   },
+   {
+    "time": 108.04,
+    "text": "I'm wasting away"
+   },
+   {
+    "time": 115.07,
+    "text": "Forgive me, girl"
+   },
+   {
+    "time": 124.05,
+    "text": "Lady, won't you save me?"
+   },
+   {
+    "time": 131.05,
+    "text": "My heart belongs to you"
+   },
+   {
+    "time": 138.06,
+    "text": "Lady, can you forgive me?"
+   },
+   {
+    "time": 145.03,
+    "text": "For all I've done to you"
+   },
+   {
+    "time": 152.01,
+    "text": "Lady, oh, lady"
+   },
+   {
+    "time": 165.5,
+    "text": "She's gone"
+   },
+   {
+    "time": 168.61,
+    "text": "Out of my life"
+   },
+   {
+    "time": 172.01,
+    "text": "Oh, she's gone"
+   },
+   {
+    "time": 175.84,
+    "text": "I find it so hard to go on"
+   },
+   {
+    "time": 184.49,
+    "text": "I really miss that girl, my love"
+   },
+   {
+    "time": 193.28,
+    "text": "Come back into my arms"
+   },
+   {
+    "time": 199.48,
+    "text": "I'm so alone"
+   },
+   {
+    "time": 203.08,
+    "text": "I'm begging you"
+   },
+   {
+    "time": 205.34,
+    "text": "I'm down on my knees"
+   },
+   {
+    "time": 212.29,
+    "text": "Forgive me, girl"
+   },
+   {
+    "time": 221.45,
+    "text": "Lady, won't you save me?"
+   },
+   {
+    "time": 228.18,
+    "text": "My heart belongs to you"
+   },
+   {
+    "time": 235.05,
+    "text": "Lady, can you forgive me?"
+   },
+   {
+    "time": 242.14,
+    "text": "For all I've done to you"
+   },
+   {
+    "time": 249.34,
+    "text": "Lady, oh, lady"
+   },
+   {
+    "time": 255.71,
+    "text": "Oh, lady"
+   },
+   {
+    "time": 287.55,
+    "text": "Lady, won't you save me?"
+   },
+   {
+    "time": 294.2,
+    "text": "My heart belongs to you"
+   },
+   {
+    "time": 301.23,
+    "text": "Lady, can you forgive me?"
+   },
+   {
+    "time": 307.9,
+    "text": "For all I've done to you"
+   },
+   {
+    "time": 315.4,
+    "text": "Lady, oh, lady"
+   },
+   {
+    "time": 322.33,
+    "text": "My heart belongs to you"
+   },
+   {
+    "time": 329.54,
+    "text": "Lady, can you forgive me?"
+   },
+   {
+    "time": 336.25,
+    "text": "For all I've done to you"
+   }
+  ]
+ },
+ {
+  "id": 28,
+  "title": "Only Reminds Me Of You",
+  "artist": "MYMP",
+  "audioSrc": "music/Only Reminds Me Of You MYMP KARAOKE.mp3",
+  "lyrics": [
+   {
+    "time": 29.69,
+    "text": "I see you beside me"
+   },
+   {
+    "time": 35.11,
+    "text": "Its only a dream"
+   },
+   {
+    "time": 38.02,
+    "text": "A vision of what used to be"
+   },
+   {
+    "time": 41.8,
+    "text": "The laughter, the sorrow"
+   },
+   {
+    "time": 47.03,
+    "text": "Pictures of times"
+   },
+   {
+    "time": 49.85,
+    "text": "Fading to memories"
+   },
+   {
+    "time": 54.5,
+    "text": "How could I ever let you go"
+   },
+   {
+    "time": 60.12,
+    "text": "Is it too late to let you know"
+   },
+   {
+    "time": 66.22,
+    "text": "I've tried to run from your side"
+   },
+   {
+    "time": 71.05,
+    "text": "But each place I hide"
+   },
+   {
+    "time": 73.62,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 78.16,
+    "text": "When I turn out all the lights"
+   },
+   {
+    "time": 83.0,
+    "text": "Even the night"
+   },
+   {
+    "time": 85.89,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 96.45,
+    "text": "I needed my freedom"
+   },
+   {
+    "time": 101.58,
+    "text": "That's what I thought"
+   },
+   {
+    "time": 104.59,
+    "text": "But I was a fool to believe"
+   },
+   {
+    "time": 108.45,
+    "text": "My heart lied while you cried"
+   },
+   {
+    "time": 113.54,
+    "text": "Rivers of tears"
+   },
+   {
+    "time": 116.24,
+    "text": "But I was too blind to see"
+   },
+   {
+    "time": 120.54,
+    "text": "Everything we been through before"
+   },
+   {
+    "time": 126.64,
+    "text": "Now it means so much more, yeah"
+   },
+   {
+    "time": 132.58,
+    "text": "I've tried to run from your side"
+   },
+   {
+    "time": 137.14,
+    "text": "But each place I hide"
+   },
+   {
+    "time": 140.41,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 144.58,
+    "text": "When I turn out all the lights"
+   },
+   {
+    "time": 149.22,
+    "text": "Even the nights"
+   },
+   {
+    "time": 152.52,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 160.64,
+    "text": "Only you"
+   },
+   {
+    "time": 167.96,
+    "text": "So come back to me"
+   },
+   {
+    "time": 171.57,
+    "text": "I'm down on my knees"
+   },
+   {
+    "time": 175.39,
+    "text": "Boy can't you see?"
+   },
+   {
+    "time": 183.78,
+    "text": "How could I ever let you go"
+   },
+   {
+    "time": 190.02,
+    "text": "Is it too late to let you know"
+   },
+   {
+    "time": 195.82,
+    "text": "I've tried to run from your side"
+   },
+   {
+    "time": 200.48,
+    "text": "But each place I hide"
+   },
+   {
+    "time": 203.58,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 208.0,
+    "text": "When I turn out all the lights"
+   },
+   {
+    "time": 212.4,
+    "text": "Even the night"
+   },
+   {
+    "time": 215.56,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 220.23,
+    "text": "I've tried to run from your side"
+   },
+   {
+    "time": 224.26,
+    "text": "But each place I hide"
+   },
+   {
+    "time": 227.62,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 232.05,
+    "text": "When I turn out all the lights"
+   },
+   {
+    "time": 236.75,
+    "text": "Even the night"
+   },
+   {
+    "time": 240.18,
+    "text": "It only reminds me of you"
+   },
+   {
+    "time": 245.47,
+    "text": "You"
+   },
+   {
+    "time": 251.36,
+    "text": "Only reminds me of you"
+   }
+  ]
+ }
+]
+</script>
+
+<script>
+    const songDatabase = JSON.parse(document.getElementById('songData').textContent);
+
+    let songQueue = [];
+    let songHistory = [];
+    let currentSong = null;
+    let playbackAttempt = 0;
+    let seekPointerId = null;
+    let scoreCapture = null;
+    let scoreActiveFrames = 0;
+    let scoreSamples = 0;
+    let scorePendingNext = null;
+    let effectsAudioCtx = null;
+    // Default to the exact timestamp stored with each song.
+    // Only songs that have been individually calibrated receive an override.
+    const LYRIC_LEAD_SECONDS = 0;
+
+    const $ = id => document.getElementById(id);
+    const localPlayer = $('audioPlayer');
+    let audio = localPlayer;
+    const videoIds = ["VC4PFDrh_EU","GZ6jI-FLC0c","pG1KGBpvX38","w2Kz25t0JI8","eKTpOHkAWnk","_MVh7WEzIg0","tnmxKld-b-A","pZkqDvHl95k","wUDHbsQomH8","fTwl64pCXoU","LXRDLz2cdhw","KwouscQOyts","oOLwENVrn_o","2QcJ8lwbtsE","GCqDYopq0CQ","274oIUNfFGc","Uw2dXMSub4E","MAJMYBqQdQY","EMtyY8dDbII","s2pTc51DHSc","7YvEXmhjkgE","6fcuWqpAVhU","Saz7iUUzgpo","JaMprKrAdg8","YFjb1sfVl2w","n3Ldv0jlekY","ep--5QaLBME","2sffh5GzKbM"];
+    let apiPromise;
+    function youtubeAPI() {
+        if (window.YT?.Player) return Promise.resolve();
+        if (!apiPromise) apiPromise = new Promise((resolve,reject)=>{
+            window.onYouTubeIframeAPIReady = resolve;
+            const script = document.createElement('script');
+            script.src = 'https://www.youtube.com/iframe_api';
+            script.onerror = reject;
+            document.head.append(script);
+        }).catch(error=>{ apiPromise=null; throw error; });
+        return apiPromise;
+    }
+    function stopMedia() {
+        const previous = audio;
+        audio = localPlayer;
+        if (previous !== localPlayer) previous.dispose();
+        localPlayer.pause();
+        localPlayer.removeAttribute('src');
+        localPlayer.load();
+        setVideoMode(false);
+    }
+    function streamSong(id) {
+        let player, ready=false, playing=false, ended=false, requested=true, timer, clock;
+        let progress=0;
+        const host=document.createElement('div');
+        host.style.cssText='position:absolute;inset:0;background:black';
+        const mount=host.appendChild(document.createElement('div'));
+        localPlayer.before(host);
+        document.querySelector('.lyrics-stage').style.display='none';
+        const online = audio = {
+            hidden:false,
+            get duration(){return ready ? player.getDuration() : 0},
+            get currentTime(){return ready ? player.getCurrentTime() : 0},
+            set currentTime(t){
+                if(ready) {
+                    progress=t/online.duration || 0;
+                    player.seekTo(t,true);
+                }
+            },
+            get paused(){return !playing},
+            get ended(){return ended},
+            async play(){requested=true; if(ready) player.playVideo()},
+            pause(){requested=false; if(ready) player.pauseVideo()},
+            dispose(){clearTimeout(timer);clearInterval(clock);player?.destroy();host.remove()}
+        };
+        function fallback(code) {
+            if(audio!==online) return;
+            console.warn('YouTube unavailable',id,code);
+            stopScoreTracking();
+            stopMedia();
+            toast('Online video unavailable · local playback');
+            loadLocal(progress);
+        }
+        timer=setTimeout(()=>fallback('timeout'),35000);
+        youtubeAPI().then(()=>{
+            if(audio!==online) return;
+            player=new YT.Player(mount,{
+                width:'100%',height:'100%',videoId:id,
+                playerVars:{playsinline:1,controls:0,origin:location.origin,rel:0},
+                events:{
+                    onReady(){
+                        if(audio!==online) return;
+                        ready=true;
+                        clock=setInterval(()=>{
+                            if(playing && online.duration>0) progress=online.currentTime/online.duration;
+                            updatePlaybackClock();
+                        },250);
+                        if(requested) player.playVideo();
+                    },
+                    onAutoplayBlocked(){
+                        if(audio!==online) return;
+                        clearTimeout(timer);
+                        setPlayIcon(false);
+                        setLedNow('PRESS PLAY · '+currentSong.title.toUpperCase(),true);
+                    },
+                    onError:e=>fallback(e.data),
+                    onStateChange({data}){
+                        if(audio!==online || !ready) return;
+                        playing=data===1;
+                        ended=data===0;
+                        if(playing) {
+                            clearTimeout(timer);
+                            markPlaying();
+                        } else {
+                            stopScoreTracking();
+                            if(data===2 || ended) setPlayIcon(false);
+                            if(ended) showScore();
+                        }
+                    }
+                }
+            });
+        }).catch(fallback);
+    }
+    function setVideoMode(enabled) {
+        audio.hidden = !enabled;
+        document.querySelector('.lyrics-stage').style.display = enabled ? 'none' : '';
+    }
+    const ledNow = $('ledNow');
+    const ledQueue = $('ledQueue');
+    const lyricCurrent = $('lyricCurrent');
+    const lyricNext = $('lyricNext');
+    const catalogList = $('catalogList');
+    const queueList = $('queueList');
+    const queueCount = $('queueCount');
+    const playPauseBtn = $('playPauseBtn');
+    const iconPlay = $('iconPlay');
+    const iconPause = $('iconPause');
+    const seekBar = $('seekBar');
+    const timeNow = $('timeNow');
+    const timeTotal = $('timeTotal');
+    const toastEl = $('toast');
+    const scoreCard = $('scoreCard');
+    const scoreValue = $('scoreValue');
+    const scoreDetail = $('scoreDetail');
+    const songNumberInput = $('songNumberInput');
+    const machine = $('machine');
+
+    const formatSongNumber = n => String(n).padStart(2, '0');
+    const pad2 = n => '#' + formatSongNumber(n);
+    const songIds = songDatabase.map(song => song.id);
+    const firstSongNumber = Math.min(...songIds);
+    const lastSongNumber = Math.max(...songIds);
+    const idleMessage = songIds.length
+        ? 'SELECT A SONG · ' + formatSongNumber(firstSongNumber) + '–' + formatSongNumber(lastSongNumber)
+        : 'NO SONGS AVAILABLE';
+    const fmtTime = s => {
+        if (!isFinite(s)) return '0:00';
+        const m = Math.floor(s / 60);
+        return m + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    };
+
+    let toastTimer = null;
+    function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    }
+
+    // Section markers like [Verse] are cues, not singable lines.
+    const isCue = text => /^\s*[\[(]/.test(text) && /[\])]\s*$/.test(text) && text.length < 30;
+
+    function toggleOrientation() {
+        const landscape = machine.classList.toggle('landscape');
+        $('orientBtn').setAttribute('aria-pressed', String(landscape));
+    }
+
+    function toggleManager() {
+        const panel = $('manager');
+        const collapsed = panel.classList.toggle('collapsed');
+        const button = $('collapseBtn');
+        button.setAttribute('aria-expanded', String(!collapsed));
+        button.title = collapsed ? 'Expand panel' : 'Collapse panel';
+        $('collapseIcon').style.transform = collapsed ? 'rotate(180deg)' : '';
+    }
+
+    function switchTab(tabName) {
+        const isCatalog = tabName === 'catalog';
+        $('catalogPanelTab').classList.toggle('active', isCatalog);
+        $('queuePanelTab').classList.toggle('active', !isCatalog);
+        $('tabCatalogBtn').classList.toggle('active', isCatalog);
+        $('tabQueueBtn').classList.toggle('active', !isCatalog);
+    }
+
+    // ---- Catalog ----
+    function renderCatalog() {
+        const query = $('searchInput').value.trim().toLowerCase();
+        const songNumber = /^#?\d+$/.test(query) ? Number(query.replace(/^#/, '')) : null;
+        const songs = songDatabase.filter(s =>
+            !query ||
+            s.title.toLowerCase().includes(query) ||
+            s.artist.toLowerCase().includes(query) ||
+            s.id === songNumber
+        );
+
+        catalogList.innerHTML = '';
+        if (!songs.length) {
+            catalogList.innerHTML = '<li class="list-empty">NO MATCH</li>';
+            return;
+        }
+
+        songs.forEach(song => {
+            const li = document.createElement('li');
+            const btn = document.createElement('button');
+            btn.className = 'song-row';
+            if (!song.audioSrc) btn.disabled = true;
+            btn.onclick = () => addToQueue(song.id);
+            btn.innerHTML = `
+                <span class="song-num">${esc(pad2(song.id))}</span>
+                <span class="song-meta">
+                    <span class="song-title">${esc(song.title)}</span>
+                    <span class="song-artist">${esc(song.artist)}</span>
+                </span>
+                ${song.audioSrc
+                    ? '<span class="song-add">ADD</span>'
+                    : '<span class="no-audio-tag">NO AUDIO</span>'}
+            `;
+            li.appendChild(btn);
+            catalogList.appendChild(li);
+        });
+    }
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // ---- Keypad ----
+    // DTMF-style dual-tone beep per digit, like a real machine keypad
+    let keyAudioCtx = null;
+    function playTone(freqA, freqB, dur = 0.09, vol = 0.07) {
+        try {
+            keyAudioCtx = keyAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            if (keyAudioCtx.state === 'suspended') keyAudioCtx.resume();
+            const t = keyAudioCtx.currentTime;
+            const gain = keyAudioCtx.createGain();
+            gain.gain.setValueAtTime(vol, t);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+            gain.connect(keyAudioCtx.destination);
+            [freqA, freqB].forEach(f => {
+                const osc = keyAudioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.value = f;
+                osc.connect(gain);
+                osc.start(t);
+                osc.stop(t + dur);
+            });
+        } catch (e) { /* audio unavailable — keypress still works */ }
+    }
+
+    const DTMF = {
+        1: [697, 1209], 2: [697, 1336], 3: [697, 1477],
+        4: [770, 1209], 5: [770, 1336], 6: [770, 1477],
+        7: [852, 1209], 8: [852, 1336], 9: [852, 1477],
+        0: [941, 1336],
+    };
+
+    function keyBeep(num) {
+        const pair = DTMF[num];
+        if (pair) playTone(pair[0], pair[1], 0.12, 0.17);
+    }
+
+    function prepareEffectsAudio() {
+        try {
+            effectsAudioCtx = effectsAudioCtx || new (window.AudioContext || window.webkitAudioContext)();
+            if (effectsAudioCtx.state === 'suspended') effectsAudioCtx.resume().catch(() => {});
+        } catch (e) { /* scoring and playback continue if effects are unavailable */ }
+    }
+
+    // A short built-in karaoke-style fanfare for the score reveal.
+    // It uses generated tones, so the app remains fully offline.
+    function playScoreFanfare(score) {
+        try {
+            prepareEffectsAudio();
+            if (!effectsAudioCtx) return;
+
+            const notes = score === null
+                ? [440, 523.25, 659.25]
+                : score >= 80
+                    ? [523.25, 659.25, 783.99, 1046.5]
+                    : score >= 60
+                        ? [440, 523.25, 659.25, 783.99]
+                        : [329.63, 392, 493.88, 659.25];
+            const start = effectsAudioCtx.currentTime + 0.02;
+
+            notes.forEach((frequency, index) => {
+                const noteStart = start + index * 0.12;
+                const duration = index === notes.length - 1 ? 0.34 : 0.16;
+                const oscillator = effectsAudioCtx.createOscillator();
+                const gain = effectsAudioCtx.createGain();
+                oscillator.type = 'triangle';
+                oscillator.frequency.setValueAtTime(frequency, noteStart);
+                gain.gain.setValueAtTime(0.0001, noteStart);
+                gain.gain.exponentialRampToValueAtTime(0.1, noteStart + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + duration);
+                oscillator.connect(gain).connect(effectsAudioCtx.destination);
+                oscillator.start(noteStart);
+                oscillator.stop(noteStart + duration + 0.02);
+            });
+        } catch (e) { /* scoring and playback continue if effects are unavailable */ }
+    }
+
+    function appendNumber(num) { keyBeep(num); songNumberInput.value += num; }
+    function clearInput(beep = true) {
+        if (beep) playTone(320, 240, 0.12, 0.05);
+        songNumberInput.value = '';
+        songNumberInput.focus();
+    }
+
+    function enterSongNumber() {
+        const value = songNumberInput.value.trim();
+        if (!/^\d+$/.test(value)) { toast('Enter a song number'); return; }
+        const song = songDatabase.find(s => s.id === Number(value));
+        if (!song) { playTone(320, 240, 0.12, 0.05); toast('Song #' + value + ' not in book'); return; }
+        if (addToQueue(song.id)) { playTone(880, 1320, 0.12, 0.06); clearInput(false); }
+    }
+
+    // ---- Queue ----
+    function addToQueue(songId) {
+        const song = songDatabase.find(s => s.id === songId);
+        if (!song) return false;
+        if (!song.audioSrc) { toast('No audio for ' + song.title); return false; }
+        prepareEffectsAudio();
+        songQueue.push(song);
+        updateQueueUI();
+        if (!currentSong) playNextInQueue();
+        else toast('Queued ' + pad2(song.id) + ' ' + song.title);
+        return true;
+    }
+
+    function removeFromQueue(index) {
+        songQueue.splice(index, 1);
+        updateQueueUI();
+    }
+
+    function updateQueueUI() {
+        queueCount.textContent = songQueue.length;
+        if (!songQueue.length) {
+            queueList.innerHTML = '<li class="list-empty">QUEUE EMPTY</li>';
+        } else {
+            queueList.innerHTML = '';
+            songQueue.forEach((song, index) => {
+                const li = document.createElement('li');
+                li.className = 'queue-row';
+                li.innerHTML = `
+                    <span class="song-num">${index + 1}·</span>
+                    <span class="song-meta"><span class="song-title">${esc(song.title)}</span></span>
+                    <button class="icon-btn" onclick="removeFromQueue(${index})" title="Remove">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                    </button>
+                `;
+                queueList.appendChild(li);
+            });
+        }
+
+        ledQueue.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+            const slot = document.createElement('span');
+            slot.className = 'led-slot' + (songQueue[i] ? '' : ' empty');
+            slot.textContent = songQueue[i] ? pad2(songQueue[i].id).slice(1) : '--';
+            ledQueue.appendChild(slot);
+        }
+    }
+
+    // ---- Playback ----
+    function setLedNow(text, idle) {
+        ledNow.textContent = text;
+        ledNow.classList.toggle('idle', !!idle);
+    }
+
+    function clearPlayer() {
+        hideScore();
+        stopScoreTracking();
+        resetScoreSamples();
+        playbackAttempt++;
+        currentSong = null;
+        stopMedia();
+        setPlayIcon(false);
+        setLedNow(idleMessage, true);
+        resetPlaybackDisplay();
+        updateQueueUI();
+    }
+
+    function loadCurrentSong() {
+        playbackAttempt++;
+        stopMedia();
+        setPlayIcon(false);
+        stopScoreTracking();
+        resetScoreSamples();
+        resetPlaybackDisplay();
+        setLedNow('LOADING · ' + pad2(currentSong.id) + ' ' + currentSong.title.toUpperCase(), true);
+        const videoId=videoIds[currentSong.id-1];
+        if (videoId && location.protocol !== 'file:' && navigator.onLine) return streamSong(videoId);
+        loadLocal();
+    }
+
+    function loadLocal(fraction=0) {
+        setVideoMode(Boolean(currentSong.videoSrc));
+        audio.src = currentSong.videoSrc || currentSong.audioSrc;
+        if(fraction>0 && fraction<1) {
+            const song=currentSong;
+            localPlayer.addEventListener('loadedmetadata',()=>{
+                if(song===currentSong && audio===localPlayer && Number.isFinite(audio.duration))
+                    audio.currentTime=fraction*audio.duration;
+            },{once:true});
+        }
+        playCurrentSong();
+    }
+
+    function resetPlaybackDisplay() {
+        lyricCurrent.textContent = '';
+        lyricNext.textContent = '';
+        seekPointerId = null;
+        seekBar.value = 0;
+        timeNow.textContent = '0:00';
+        timeTotal.textContent = '0:00';
+    }
+
+    function playNextInQueue() {
+        if (!songQueue.length) {
+            toast('No next song in queue');
+            return false;
+        }
+
+        hideScore();
+        if (currentSong) songHistory.push(currentSong);
+        currentSong = songQueue.shift();
+        updateQueueUI();
+        loadCurrentSong();
+        return true;
+    }
+
+    function playCurrentSong() {
+        if (!currentSong) return;
+        const attempt = ++playbackAttempt;
+        prepareEffectsAudio();
+        audio.play().catch(error => {
+            if (attempt !== playbackAttempt || error.name === 'AbortError') return;
+            if (error.name === 'NotAllowedError') {
+                setPlayIcon(false);
+                setLedNow('PRESS PLAY · ' + currentSong.title.toUpperCase(), true);
+                return;
+            }
+            handlePlaybackError();
+        });
+    }
+
+    function handlePlaybackError() {
+        if (!currentSong) return;
+        const title = currentSong.title;
+        currentSong = null;
+        if (songQueue.length) playNextInQueue();
+        else clearPlayer();
+        toast('Unable to play ' + title);
+    }
+
+    function togglePlayPause() {
+        if (!currentSong) return;
+        if (audio.ended) {
+            restartSong();
+        } else if (audio.paused) {
+            playCurrentSong();
+        } else {
+            playbackAttempt++;
+            audio.pause();
+            stopScoreTracking();
+        }
+    }
+
+    function restartSong() {
+        if (!currentSong) return;
+        hideScore();
+        resetScoreSamples();
+        audio.currentTime = 0;
+        updateLyrics();
+        playCurrentSong();
+    }
+
+    function previousSong() {
+        if (!currentSong) return;
+        if (audio.currentTime > 3 || !songHistory.length) {
+            restartSong();
+            return;
+        }
+
+        hideScore();
+        songQueue.unshift(currentSong);
+        currentSong = songHistory.pop();
+        updateQueueUI();
+        loadCurrentSong();
+    }
+
+    function skipSong() { playNextInQueue(); }
+
+    function setPlayIcon(playing) {
+        iconPlay.classList.toggle('hidden', playing);
+        iconPause.classList.toggle('hidden', !playing);
+        playPauseBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+
+    function seekTo(value) {
+        if (!currentSong || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        if(audio!==localPlayer && seekPointerId!==null) {
+            timeNow.textContent=fmtTime(value/1000*audio.duration);
+            return;
+        }
+        audio.currentTime = (value / 1000) * audio.duration;
+        updateLyrics();
+    }
+
+    // ---- Playback clock ----
+    function updatePlaybackClock() {
+        if (!currentSong || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        if (seekPointerId === null) seekBar.value = Math.round((audio.currentTime / audio.duration) * 1000);
+        timeNow.textContent = fmtTime(audio.currentTime);
+        timeTotal.textContent = fmtTime(audio.duration);
+    }
+
+    function updateLyrics() {
+        if (!audio.hidden) return;
+        const lyrics = currentSong && currentSong.lyrics;
+        if (!lyrics || !lyrics.length) return;
+        // Songs can opt out of the read-ahead when their own LRC timing is already exact.
+        const lyricLead = Number.isFinite(currentSong.lyricLeadSeconds)
+            ? currentSong.lyricLeadSeconds
+            : LYRIC_LEAD_SECONDS;
+        const t = audio.currentTime + lyricLead;
+
+        let active = -1;
+        for (let i = 0; i < lyrics.length; i++) {
+            if (t >= lyrics[i].time) active = i; else break;
+        }
+
+        if (active === -1) { lyricCurrent.textContent = ''; lyricNext.textContent = ''; return; }
+
+        const line = isCue(lyrics[active].text) ? '' : lyrics[active].text;
+        if (line !== lyricCurrent.textContent) {
+            lyricCurrent.textContent = line;
+            lyricCurrent.classList.toggle('long', line.length > 64 && line.length <= 96);
+            lyricCurrent.classList.toggle('longer', line.length > 96);
+            if (line) {
+                // Re-trigger the appear animation on each new line
+                lyricCurrent.classList.remove('enter');
+                void lyricCurrent.offsetWidth;
+                lyricCurrent.classList.add('enter');
+            }
+        }
+
+        let nextIdx = active + 1;
+        while (nextIdx < lyrics.length && isCue(lyrics[nextIdx].text)) nextIdx++;
+        lyricNext.textContent = nextIdx < lyrics.length ? lyrics[nextIdx].text : '';
+    }
+
+    function resetScoreSamples() {
+        scoreActiveFrames = 0;
+        scoreSamples = 0;
+    }
+
+    // Only the current capture may attach a microphone stream to the analyser.
+    // A permission request can finish after playback has paused or moved on.
+    async function startScoreTracking() {
+        if (scoreCapture || !currentSong || audio.paused || audio.ended || !navigator.mediaDevices?.getUserMedia) return;
+        const capture = { stream: null, context: null, frame: null };
+        scoreCapture = capture;
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    autoGainControl: true,
+                    echoCancellation: true,
+                    noiseSuppression: true
+                },
+                video: false
+            });
+            if (scoreCapture !== capture) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
+            capture.stream = stream;
+            if (audio.paused || audio.ended) {
+                stopScoreTracking();
+                return;
+            }
+            capture.context = new (window.AudioContext || window.webkitAudioContext)();
+            const analyser = capture.context.createAnalyser();
+            analyser.fftSize = 1024;
+            capture.context.createMediaStreamSource(stream).connect(analyser);
+            await capture.context.resume();
+            sampleScore(capture, analyser, new Uint8Array(analyser.fftSize));
+        } catch {
+            if (scoreCapture === capture) stopScoreTracking();
+        }
+    }
+
+    function sampleScore(capture, analyser, data) {
+        if (scoreCapture !== capture || audio.paused || audio.ended) return;
+
+        analyser.getByteTimeDomainData(data);
+        let power = 0;
+        for (const value of data) {
+            const sample = (value - 128) / 128;
+            power += sample * sample;
+        }
+        const level = Math.sqrt(power / data.length);
+        scoreSamples++;
+        if (level >= 0.025) scoreActiveFrames++;
+        capture.frame = requestAnimationFrame(() => sampleScore(capture, analyser, data));
+    }
+
+    function stopScoreTracking() {
+        const capture = scoreCapture;
+        if (!capture) return;
+        scoreCapture = null;
+        if (capture.frame !== null) cancelAnimationFrame(capture.frame);
+        capture.stream?.getTracks().forEach(track => track.stop());
+        capture.context?.close().catch(() => {});
+    }
+
+    function showScore() {
+        const hasMicSamples = scoreSamples > 0;
+        const activity = hasMicSamples ? scoreActiveFrames / scoreSamples : 0;
+        const score = hasMicSamples
+            ? Math.round(Math.max(0, Math.min(100, 100 - Math.abs(activity - 0.48) * 190)))
+            : null;
+
+        scoreValue.textContent = score === null ? '--' : score;
+        scoreDetail.textContent = score === null
+            ? 'Allow microphone access on the next song to receive a score.'
+            : 'Voice activity ' + Math.round(activity * 100) + '%';
+        scoreCard.classList.add('show');
+        playScoreFanfare(score);
+        stopScoreTracking();
+
+        clearTimeout(scorePendingNext);
+        if (songQueue.length) scorePendingNext = setTimeout(closeScore, 5000);
+    }
+
+    function hideScore() {
+        clearTimeout(scorePendingNext);
+        scorePendingNext = null;
+        scoreCard.classList.remove('show');
+    }
+
+    function closeScore() {
+        if (songQueue.length) playNextInQueue();
+        else clearPlayer();
+    }
+
+    // rAF loop: ~60fps vs timeupdate's ~4Hz, so lines snap on beat, not a quarter-second late
+    (function lyricLoop() {
+        if (currentSong && !audio.paused) updateLyrics();
+        requestAnimationFrame(lyricLoop);
+    })();
+
+    seekBar.addEventListener('pointerdown', event => {
+        if (event.isPrimary && event.button === 0) seekPointerId = event.pointerId;
+    });
+    function finishSeekDrag(event) {
+        if (event.pointerId !== seekPointerId) return;
+        seekPointerId = null;
+        if(audio!==localPlayer && event.type!=='pointercancel') seekTo(seekBar.value);
+        updatePlaybackClock();
+    }
+    window.addEventListener('pointerup', finishSeekDrag);
+    window.addEventListener('pointercancel', finishSeekDrag);
+    seekBar.addEventListener('lostpointercapture', finishSeekDrag);
+
+    audio.addEventListener('loadedmetadata', updatePlaybackClock);
+    audio.addEventListener('timeupdate', updatePlaybackClock);
+    audio.addEventListener('seeked', updateLyrics);
+    audio.addEventListener('ended', () => {
+        if (currentSong && audio.ended) showScore();
+    });
+    localPlayer.addEventListener('playing', () => {
+        if(audio===localPlayer) markPlaying();
+    });
+    function markPlaying() {
+        if (!currentSong || audio.paused || audio.ended) return;
+        setPlayIcon(true);
+        const label=audio===localPlayer && location.protocol!=='file:' ? 'LOCAL · ' : 'NOW PLAYING ';
+        setLedNow(label + pad2(currentSong.id) + ' ' + currentSong.title.toUpperCase() + ' — ' + currentSong.artist.toUpperCase());
+        startScoreTracking();
+    }
+    audio.addEventListener('pause', () => {
+        if(audio!==localPlayer) return;
+        if (!audio.paused) return;
+        setPlayIcon(false);
+        stopScoreTracking();
+    });
+    audio.addEventListener('error', () => {
+        if(audio!==localPlayer) return;
+        if (audio.error && currentSong && !audio.hidden) {
+            setVideoMode(false);
+            audio.src = currentSong.audioSrc;
+            toast('Video unavailable. Playing original audio.');
+            playCurrentSong();
+            return;
+        }
+        if (audio.error) handlePlaybackError();
+    });
+    window.addEventListener('pagehide', stopScoreTracking);
+
+    document.addEventListener('keydown', e => {
+        if (e.code !== 'Space' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.target.closest?.('button, input, select, textarea, a[href], [role="button"], [contenteditable]')) return;
+        e.preventDefault();
+        if (!e.repeat) togglePlayPause();
+    });
+
+    // Physical keyboard digits beep too, like the on-screen keys
+    songNumberInput.addEventListener('input', () => {
+        const last = songNumberInput.value.slice(-1);
+        if (/^\d$/.test(last)) keyBeep(Number(last));
+    });
+
+    // Init
+    if (songIds.length) {
+        songNumberInput.min = firstSongNumber;
+        songNumberInput.max = lastSongNumber;
+    }
+    setLedNow(idleMessage, true);
+    setPlayIcon(false);
+    renderCatalog();
+    updateQueueUI();
+    // Phones: start with the drawer collapsed so the stage and lyrics show first
+    if (matchMedia('(max-width: 480px)').matches && !$('manager').classList.contains('collapsed')) {
+        toggleManager();
+    }
+</script>
+</body>
+</html>

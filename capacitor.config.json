@@ -1,0 +1,11 @@
+{
+  "appId": "com.karaokeyy.app",
+  "appName": "Kara-Okeyyy",
+  "webDir": "www",
+  "backgroundColor": "#070708",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
