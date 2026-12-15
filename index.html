@@ -5523,101 +5523,12 @@
     const LYRIC_LEAD_SECONDS = 0;
 
     const $ = id => document.getElementById(id);
-    const localPlayer = $('audioPlayer');
-    let audio = localPlayer;
-    const videoIds = ["VC4PFDrh_EU","GZ6jI-FLC0c","pG1KGBpvX38","w2Kz25t0JI8","eKTpOHkAWnk","_MVh7WEzIg0","tnmxKld-b-A","pZkqDvHl95k","wUDHbsQomH8","fTwl64pCXoU","LXRDLz2cdhw","KwouscQOyts","oOLwENVrn_o","2QcJ8lwbtsE","GCqDYopq0CQ","274oIUNfFGc","Uw2dXMSub4E","MAJMYBqQdQY","EMtyY8dDbII","s2pTc51DHSc","7YvEXmhjkgE","6fcuWqpAVhU","Saz7iUUzgpo","JaMprKrAdg8","YFjb1sfVl2w","n3Ldv0jlekY","ep--5QaLBME","2sffh5GzKbM"];
-    let apiPromise;
-    function youtubeAPI() {
-        if (window.YT?.Player) return Promise.resolve();
-        if (!apiPromise) apiPromise = new Promise((resolve,reject)=>{
-            window.onYouTubeIframeAPIReady = resolve;
-            const script = document.createElement('script');
-            script.src = 'https://www.youtube.com/iframe_api';
-            script.onerror = reject;
-            document.head.append(script);
-        }).catch(error=>{ apiPromise=null; throw error; });
-        return apiPromise;
-    }
+    const audio = $('audioPlayer');
     function stopMedia() {
-        const previous = audio;
-        audio = localPlayer;
-        if (previous !== localPlayer) previous.dispose();
-        localPlayer.pause();
-        localPlayer.removeAttribute('src');
-        localPlayer.load();
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
         setVideoMode(false);
-    }
-    function streamSong(id) {
-        let player, ready=false, playing=false, ended=false, requested=true, timer, clock;
-        let progress=0;
-        const host=document.createElement('div');
-        host.style.cssText='position:absolute;inset:0;background:black';
-        const mount=host.appendChild(document.createElement('div'));
-        localPlayer.before(host);
-        document.querySelector('.lyrics-stage').style.display='none';
-        const online = audio = {
-            hidden:false,
-            get duration(){return ready ? player.getDuration() : 0},
-            get currentTime(){return ready ? player.getCurrentTime() : 0},
-            set currentTime(t){
-                if(ready) {
-                    progress=t/online.duration || 0;
-                    player.seekTo(t,true);
-                }
-            },
-            get paused(){return !playing},
-            get ended(){return ended},
-            async play(){requested=true; if(ready) player.playVideo()},
-            pause(){requested=false; if(ready) player.pauseVideo()},
-            dispose(){clearTimeout(timer);clearInterval(clock);player?.destroy();host.remove()}
-        };
-        function fallback(code) {
-            if(audio!==online) return;
-            console.warn('YouTube unavailable',id,code);
-            stopScoreTracking();
-            stopMedia();
-            toast('Online video unavailable · local playback');
-            loadLocal(progress);
-        }
-        timer=setTimeout(()=>fallback('timeout'),35000);
-        youtubeAPI().then(()=>{
-            if(audio!==online) return;
-            player=new YT.Player(mount,{
-                width:'100%',height:'100%',videoId:id,
-                playerVars:{playsinline:1,controls:0,origin:location.origin,rel:0},
-                events:{
-                    onReady(){
-                        if(audio!==online) return;
-                        ready=true;
-                        clock=setInterval(()=>{
-                            if(playing && online.duration>0) progress=online.currentTime/online.duration;
-                            updatePlaybackClock();
-                        },250);
-                        if(requested) player.playVideo();
-                    },
-                    onAutoplayBlocked(){
-                        if(audio!==online) return;
-                        clearTimeout(timer);
-                        setPlayIcon(false);
-                        setLedNow('PRESS PLAY · '+currentSong.title.toUpperCase(),true);
-                    },
-                    onError:e=>fallback(e.data),
-                    onStateChange({data}){
-                        if(audio!==online || !ready) return;
-                        playing=data===1;
-                        ended=data===0;
-                        if(playing) {
-                            clearTimeout(timer);
-                            markPlaying();
-                        } else {
-                            stopScoreTracking();
-                            if(data===2 || ended) setPlayIcon(false);
-                            if(ended) showScore();
-                        }
-                    }
-                }
-            });
-        }).catch(fallback);
     }
     function setVideoMode(enabled) {
         audio.hidden = !enabled;
@@ -5666,7 +5577,7 @@
     }
 
     // Section markers like [Verse] are cues, not singable lines.
-    const isCue = text => /^\s*[\[(]/.test(text) && /[\])]\s*$/.test(text) && text.length < 30;
+    const isCue = text => /^\s*\[.*\]\s*$/.test(text);
 
     function toggleOrientation() {
         const landscape = machine.classList.toggle('landscape');
@@ -5896,21 +5807,8 @@
         resetScoreSamples();
         resetPlaybackDisplay();
         setLedNow('LOADING · ' + pad2(currentSong.id) + ' ' + currentSong.title.toUpperCase(), true);
-        const videoId=videoIds[currentSong.id-1];
-        if (videoId && location.protocol !== 'file:' && navigator.onLine) return streamSong(videoId);
-        loadLocal();
-    }
-
-    function loadLocal(fraction=0) {
         setVideoMode(Boolean(currentSong.videoSrc));
         audio.src = currentSong.videoSrc || currentSong.audioSrc;
-        if(fraction>0 && fraction<1) {
-            const song=currentSong;
-            localPlayer.addEventListener('loadedmetadata',()=>{
-                if(song===currentSong && audio===localPlayer && Number.isFinite(audio.duration))
-                    audio.currentTime=fraction*audio.duration;
-            },{once:true});
-        }
         playCurrentSong();
     }
 
@@ -6007,10 +5905,6 @@
 
     function seekTo(value) {
         if (!currentSong || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-        if(audio!==localPlayer && seekPointerId!==null) {
-            timeNow.textContent=fmtTime(value/1000*audio.duration);
-            return;
-        }
         audio.currentTime = (value / 1000) * audio.duration;
         updateLyrics();
     }
@@ -6038,24 +5932,25 @@
             if (t >= lyrics[i].time) active = i; else break;
         }
 
-        if (active === -1) { lyricCurrent.textContent = ''; lyricNext.textContent = ''; return; }
+        if (active === -1) {
+            lyricCurrent.textContent = '';
+            const first = lyrics.find(cue => !isCue(cue.text));
+            const preview = first && first.time - t <= 4 ? first.text : '';
+            if (lyricNext.textContent !== preview) lyricNext.textContent = preview;
+            return;
+        }
 
         const line = isCue(lyrics[active].text) ? '' : lyrics[active].text;
         if (line !== lyricCurrent.textContent) {
             lyricCurrent.textContent = line;
             lyricCurrent.classList.toggle('long', line.length > 64 && line.length <= 96);
             lyricCurrent.classList.toggle('longer', line.length > 96);
-            if (line) {
-                // Re-trigger the appear animation on each new line
-                lyricCurrent.classList.remove('enter');
-                void lyricCurrent.offsetWidth;
-                lyricCurrent.classList.add('enter');
-            }
         }
 
         let nextIdx = active + 1;
         while (nextIdx < lyrics.length && isCue(lyrics[nextIdx].text)) nextIdx++;
-        lyricNext.textContent = nextIdx < lyrics.length ? lyrics[nextIdx].text : '';
+        const next = nextIdx < lyrics.length ? lyrics[nextIdx].text : '';
+        if (lyricNext.textContent !== next) lyricNext.textContent = next;
     }
 
     function resetScoreSamples() {
@@ -6165,7 +6060,6 @@
     function finishSeekDrag(event) {
         if (event.pointerId !== seekPointerId) return;
         seekPointerId = null;
-        if(audio!==localPlayer && event.type!=='pointercancel') seekTo(seekBar.value);
         updatePlaybackClock();
     }
     window.addEventListener('pointerup', finishSeekDrag);
@@ -6178,24 +6072,19 @@
     audio.addEventListener('ended', () => {
         if (currentSong && audio.ended) showScore();
     });
-    localPlayer.addEventListener('playing', () => {
-        if(audio===localPlayer) markPlaying();
-    });
-    function markPlaying() {
+    audio.addEventListener('playing', () => {
+        updateLyrics();
         if (!currentSong || audio.paused || audio.ended) return;
         setPlayIcon(true);
-        const label=audio===localPlayer && location.protocol!=='file:' ? 'LOCAL · ' : 'NOW PLAYING ';
-        setLedNow(label + pad2(currentSong.id) + ' ' + currentSong.title.toUpperCase() + ' — ' + currentSong.artist.toUpperCase());
+        setLedNow('NOW PLAYING ' + pad2(currentSong.id) + ' ' + currentSong.title.toUpperCase() + ' — ' + currentSong.artist.toUpperCase());
         startScoreTracking();
-    }
+    });
     audio.addEventListener('pause', () => {
-        if(audio!==localPlayer) return;
         if (!audio.paused) return;
         setPlayIcon(false);
         stopScoreTracking();
     });
     audio.addEventListener('error', () => {
-        if(audio!==localPlayer) return;
         if (audio.error && currentSong && !audio.hidden) {
             setVideoMode(false);
             audio.src = currentSong.audioSrc;

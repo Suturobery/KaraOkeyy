@@ -1,4 +1,4 @@
-"""Restore the catalog media from the published v1.0.1 APK without overwriting files."""
+"""Restore the catalog media from the published v1.0.2 APK without overwriting files."""
 import hashlib
 import json
 import re
@@ -10,8 +10,8 @@ root = Path(__file__).resolve().parent.parent
 apk = Path(sys.argv[1])
 with apk.open("rb") as stream:
     digest = hashlib.file_digest(stream, "sha256").hexdigest()
-if digest != "34050da09f061d931135e56a9234ba843cc5d1db24e4a02e3bbb9c68538b5fcf":
-    raise SystemExit("Expected the original Kara-Okeyyy v1.0.1 APK.")
+if digest != "5bcfbbc4f9a96409bb4f866d7bd8250df7849045bf37e628390d87ae2238a4ad":
+    raise SystemExit("Expected the original Kara-Okeyyy v1.0.2 Offline APK.")
 with zipfile.ZipFile(apk) as archive:
     html = archive.read("assets/public/index.html")
     songs = json.loads(re.search(rb'id="songData">([\s\S]*?)</script>', html)[1])

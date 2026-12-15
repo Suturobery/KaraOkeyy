@@ -1,33 +1,33 @@
 # Kara-Okeyyy
 
-**[Download the Android APK](https://github.com/Suturobery/KaraOkeyy/releases/latest/download/Kara-Okeyyy-v1.0.1.apk)** · [Release notes](https://github.com/Suturobery/KaraOkeyy/releases/tag/v1.0.1)
+**[Download Kara-Okeyyy v1.0.2 Offline for Android](https://github.com/Suturobery/KaraOkeyy/releases/download/v1.0.2/Kara-Okeyyy-v1.0.2-Offline.apk)** · [Release notes](https://github.com/Suturobery/KaraOkeyy/releases/tag/v1.0.2)
 
-Android 7.0 or later. This is a debug-signed build. The APK includes the offline media. Online videos require an internet connection and may be unavailable for some songs. Microphone access is optional for voice activity scoring.
+Android 7.0 or later. The debug APK includes the offline media. Microphone access is optional for voice activity scoring. The app has no internet permission.
 
 ## Running from a source checkout
 
 Download the APK above into the project root. The large media files are distributed inside the APK to avoid duplicating them in Git. Run the following with Python 3.11 or newer before desktop playback or a rebuild.
 
 ```sh
-python scripts/restore-media.py Kara-Okeyyy-v1.0.1.apk
+python scripts/restore-media.py Kara-Okeyyy-v1.0.2-Offline.apk
 ```
 
 The script verifies the APK checksum and restores missing tracks and the stage video. Existing files are preserved.
 
-Karaoke app with 28 catalog entries and local playback fallback.
+All 28 catalog entries use local music and timed lyrics.
 
 ## Windows playback
 
-Double-click `Start Online.cmd` with Node.js installed. Keep the window open while singing. The launcher serves only the app and its media on a loopback address. Online playback uses the YouTube iframe player and the lyrics inside each video. Availability and arrangements vary by source. The existing display shows LOCAL when the app switches to a local recording. A switch mid-song uses the approximate percentage played, so timing can differ.
+Open `index.html` after restoring the media. The legacy `Start Online.cmd` launcher also works and serves the same offline files on a loopback address.
 
-Open `index.html` directly for offline playback. The Android package must be rebuilt to include web changes.
+The Android package must be rebuilt to include web changes.
 
 ## Tech stack
 
 | Part | Technology |
 | --- | --- |
 | Interface and song catalog | HTML, CSS, and plain JavaScript in `index.html` |
-| Music and microphone scoring | YouTube IFrame API, local media, Web Audio API, and `getUserMedia` |
+| Music and microphone scoring | Local media, Web Audio API, and `getUserMedia` |
 | Android wrapper | Capacitor 8.6.3 and a small Java `BridgeActivity` |
 | Android build | Gradle 8.14.3, Android SDK 36, and JDK 21 |
 | Package manager | npm and `package-lock.json` |
